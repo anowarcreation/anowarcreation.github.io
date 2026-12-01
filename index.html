@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Anowar Creation | Digital Service &amp; Student Portal</title>
   <link rel="icon" type="image/webp" href="assets/anowar-logo.webp">
-  <link rel="stylesheet" href="css/modern-ui.css?v=20261201">
+  <link rel="stylesheet" href="css/modern-ui.css?v=20261202">
 </head>
 <body>
 
@@ -338,7 +338,8 @@
         idx = (i + banners.length) % banners.length;
         const b = banners[idx];
         const rawUrl = String(b.image_url || '').trim();
-        const imgSrc = rawUrl ? (rawUrl + (rawUrl.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(b.updated_at || b.id || '1')) : 'assets/anowar-portfolio-hero.webp';
+        const ver = encodeURIComponent(b.updated_at || b.created_at || b.id || Date.now());
+        const imgSrc = rawUrl ? (rawUrl + (rawUrl.includes('?') ? '&' : '?') + 'v=' + ver) : 'assets/anowar-portfolio-hero.webp';
         const btnHtml = (b.button_text && b.button_url)
           ? `<a class="btn btn-primary btn-sm" href="${escHtml(b.button_url)}" target="_blank" rel="noopener">${escHtml(b.button_text)} →</a>`
           : '';
@@ -360,23 +361,24 @@
       async function fetchHeroBanners() {
         if (!window.supabaseClient) return;
         try {
-          let { data, error } = await supabaseClient
-            .from('site_home_banners')
-            .select('*')
-            .eq('is_active', true)
-            .order('sort_order', { ascending: true })
-            .order('updated_at', { ascending: false });
-
-          if (error) {
-            const fallback = await supabaseClient.from('site_home_banners').select('*');
-            if (!fallback.error && Array.isArray(fallback.data)) {
-              data = fallback.data
-                .filter(row => row.is_active !== false)
-                .sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
+          let rows = [];
+          const q1 = await supabaseClient.from('site_home_banners').select('*').eq('is_active', true);
+          if (!q1.error && Array.isArray(q1.data)) {
+            rows = q1.data;
+          } else {
+            const q2 = await supabaseClient.from('site_home_banners').select('*');
+            if (!q2.error && Array.isArray(q2.data)) {
+              rows = q2.data.filter(r => r && r.is_active !== false);
             }
           }
-
-          banners = Array.isArray(data) ? data.filter(row => row && row.image_url) : [];
+          rows.sort((a, b) => {
+            const so = (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0);
+            if (so !== 0) return so;
+            const ta = Date.parse(a.updated_at || a.created_at || 0) || 0;
+            const tb = Date.parse(b.updated_at || b.created_at || 0) || 0;
+            return tb - ta;
+          });
+          banners = rows.filter(r => r && r.image_url);
           renderSlide(0);
           if (slideTimer) clearInterval(slideTimer);
           if (banners.length > 1) {

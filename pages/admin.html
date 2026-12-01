@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin Command Center | Anowar Creation</title>
   <link rel="icon" type="image/webp" href="../assets/anowar-logo.webp">
-  <link rel="stylesheet" href="../css/modern-ui.css?v=20261201">
+  <link rel="stylesheet" href="../css/modern-ui.css?v=20261202">
   <style>
     .adm-shell { display: flex; min-height: 100vh; }
     .adm-side {
@@ -1140,6 +1140,7 @@
 
     async function generateTempPwd() {
       const id = document.getElementById('cmAuthId').value;
+      const email = document.getElementById('cmEmail').value.trim();
       const msg = document.getElementById('cmMsg');
       msg.className = 'alert show info'; msg.textContent = 'Generating temporary password...';
       try {
@@ -1148,8 +1149,18 @@
         msg.className = 'alert show success';
         msg.innerHTML = `<strong>Temporary Password:</strong> <code>${escHtml(data.temporary_password)}</code> (Share privately with customer)`;
       } catch (err) {
-        msg.className = 'alert show error'; msg.textContent = err.message;
+        msg.className = 'alert show error';
+        msg.innerHTML = `<strong>${escHtml(err.message || 'Edge Function error')}</strong><br><span style="font-size:0.8rem">Supabase Edge Functions-e <code>admin-customer-management</code> deploy kore <code>SUPABASE_SERVICE_ROLE_KEY</code> secret add korte hobe.</span>` + (email ? `<div style="margin-top:8px"><button type="button" class="btn btn-ghost btn-sm" onclick="sendCustomerResetLink('${escHtml(email)}')">✉ Send Password Reset Email to Customer</button></div>` : '');
       }
+    }
+
+    async function sendCustomerResetLink(email) {
+      const msg = document.getElementById('cmMsg');
+      msg.className = 'alert show info'; msg.textContent = 'Sending reset email...';
+      const redirectTo = new URL('../auth/reset-password.html', window.location.href).href;
+      const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo });
+      if (error) { msg.className = 'alert show error'; msg.textContent = error.message; return; }
+      msg.className = 'alert show success'; msg.textContent = '✓ Password reset email sent to ' + email;
     }
 
     // --- LIVE SUPPORT CHAT ---
@@ -1258,6 +1269,26 @@
       if (picker) picker.style.display = t === 'specific_subscribers' ? 'block' : 'none';
     }
 
+    async function invokeMailPlugin(payload) {
+      const { data: sessData } = await supabaseClient.auth.getSession();
+      const accessToken = sessData?.session?.access_token || '';
+      const fnUrl = `${window.SUPABASE_URL || 'https://tlsrvyqyhonnrlcdmlzo.supabase.co'}/functions/v1/send-portal-mail`;
+      const resp = await fetch(fnUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': 'sb_publishable_znUuYPAf3U-FQoUtp4JRcA_kGZOIvoh',
+          ...(accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {})
+        },
+        body: JSON.stringify(payload)
+      });
+      const jsonData = await resp.json().catch(() => ({}));
+      if (!resp.ok || !jsonData?.success) {
+        throw new Error(jsonData?.message || `Edge Function status ${resp.status}`);
+      }
+      return jsonData;
+    }
+
     document.getElementById('queryReplyForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const toEmail = document.getElementById('qrToEmail').value.trim().toLowerCase();
@@ -1269,20 +1300,14 @@
       status.className = 'alert show info';
       status.textContent = 'Sending email via mail plugin...';
       try {
-        const { data, error } = await supabaseClient.functions.invoke('send-portal-mail', {
-          body: { action: 'query_reply', to_email: toEmail, subject, message }
-        });
-        if (error || !data?.success) {
-          status.className = 'alert show error';
-          status.textContent = data?.message || error?.message || 'Could not send email. Deploy send-portal-mail & set RESEND_API_KEY.';
-          return;
-        }
+        const data = await invokeMailPlugin({ action: 'query_reply', to_email: toEmail, subject, message });
         status.className = 'alert show success';
         status.textContent = '✓ ' + (data.message || 'Email sent successfully!');
         e.target.reset();
       } catch (err) {
+        const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(toEmail)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
         status.className = 'alert show error';
-        status.textContent = 'Edge Function error: ' + (err.message || err) + '. Deploy supabase/functions/send-portal-mail in Supabase.';
+        status.innerHTML = `<strong>Edge Function Error:</strong> ${escHtml(err.message || err)}<br><span style="font-size:0.8rem">Supabase-e <code>send-portal-mail</code> deploy kora na thakle nicher button diye direct Gmail khule send korte parben:</span><div style="margin-top:8px"><a class="btn btn-primary btn-sm" href="${gmailUrl}" target="_blank" rel="noopener">📧 Open in Gmail Compose ↗</a></div>`;
       } finally {
         btn.disabled = false;
       }
@@ -1309,21 +1334,18 @@
       status.className = 'alert show info';
       status.textContent = 'Sending broadcast emails...';
       try {
-        const { data, error } = await supabaseClient.functions.invoke('send-portal-mail', {
-          body: { action: 'broadcast', target, emails, subject, message }
-        });
-        if (error || !data?.success) {
-          status.className = 'alert show error';
-          status.textContent = data?.message || error?.message || 'Could not send broadcast. Deploy send-portal-mail & set RESEND_API_KEY.';
-          return;
-        }
+        const data = await invokeMailPlugin({ action: 'broadcast', target, emails, subject, message });
         status.className = 'alert show success';
         status.textContent = '✓ ' + (data.message || 'Broadcast sent!');
         e.target.reset();
         toggleSpecificSubPicker();
       } catch (err) {
+        const listForBcc = target === 'specific_subscribers'
+          ? emails.join(', ')
+          : allSubscribers.map(s => s.email).filter(Boolean).join(', ');
+        const gmailBccUrl = `https://mail.google.com/mail/?view=cm&fs=1&bcc=${encodeURIComponent(listForBcc)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
         status.className = 'alert show error';
-        status.textContent = 'Edge Function error: ' + (err.message || err) + '. Deploy supabase/functions/send-portal-mail in Supabase.';
+        status.innerHTML = `<strong>Edge Function Error:</strong> ${escHtml(err.message || err)}<br><span style="font-size:0.8rem">Supabase-e <code>send-portal-mail</code> deploy &amp; <code>RESEND_API_KEY</code> set na thakle nicher button diye Gmail BCC-te open korte parben:</span><div style="margin-top:8px"><a class="btn btn-primary btn-sm" href="${gmailBccUrl}" target="_blank" rel="noopener">📧 Open Broadcast in Gmail (BCC) ↗</a></div>`;
       } finally {
         btn.disabled = false;
       }

@@ -13,10 +13,14 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json({ message: 'Method not allowed.' }, 405);
 
-  const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-  const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
+  const supabaseUrl = Deno.env.get('SUPABASE_URL') || 'https://tlsrvyqyhonnrlcdmlzo.supabase.co';
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY') || 'sb_publishable_znUuYPAf3U-FQoUtp4JRcA_kGZOIvoh';
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (!serviceRoleKey) return json({ message: 'Server configuration is missing SUPABASE_SERVICE_ROLE_KEY.' }, 500);
+  if (!serviceRoleKey) {
+    return json({
+      message: 'SUPABASE_SERVICE_ROLE_KEY secret set kora hoy ni. Supabase Dashboard -> Project Settings -> API -> service_role key copy kore Edge Functions -> Secrets-e SUPABASE_SERVICE_ROLE_KEY name-e save korun.'
+    }, 500);
+  }
 
   const authHeader = req.headers.get('Authorization') || '';
   const token = authHeader.replace(/^Bearer\s+/i, '');

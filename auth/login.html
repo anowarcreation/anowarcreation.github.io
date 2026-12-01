@@ -24,7 +24,6 @@
       <div class="field"><label>Password</label><div style="display:flex;gap:8px"><input id="password" type="password" autocomplete="current-password" required placeholder="Enter password"><button type="button" class="btn btn-ghost btn-sm" onclick="const i=document.getElementById('password');i.type=i.type==='password'?'text':'password'">SHOW</button></div></div>
       <button id="loginBtn" class="btn btn-primary" type="submit" style="width:100%;margin-top:6px">Login to Service Portal →</button>
     </form>
-    <button type="button" class="btn btn-ghost" style="width:100%;margin-top:10px" onclick="googleSignIn()"><strong style="color:var(--cyan)">G</strong> Continue with Google</button>
     <div id="msg" class="alert"></div>
     <div style="display:flex;justify-content:space-between;margin-top:20px;font-size:0.86rem;color:var(--muted)">
       <a href="register.html" style="color:var(--cyan);font-weight:700">Create New Account</a>
@@ -36,9 +35,7 @@
   <script>
     const redirectParam = new URLSearchParams(window.location.search).get('redirect');
     const nextUrl = redirectParam || '../pages/dashboard.html';
-    async function googleSignIn() {
-      const msg = document.getElementById('msg'); msg.className = 'alert show info'; msg.textContent = 'Redirecting to Google...';
-      const { error } = await supabaseClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: new URL(nextUrl, window.location.href).href, queryParams: { prompt: 'select_account' } } });
+    = await supabaseClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: new URL(nextUrl, window.location.href).href, queryParams: { prompt: 'select_account' } } });
       if (error) { msg.className = 'alert show error'; msg.textContent = error.message; }
     }
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
