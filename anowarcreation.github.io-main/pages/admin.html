@@ -1,0 +1,1093 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Command Center | Anowar Creation</title>
+  <link rel="icon" type="image/webp" href="../assets/anowar-logo.webp">
+  <link rel="stylesheet" href="../css/modern-ui.css">
+  <style>
+    .adm-shell { display: flex; min-height: 100vh; }
+    .adm-side {
+      width: 266px; flex-shrink: 0;
+      background: rgba(5, 10, 22, 0.98);
+      border-right: 1px solid var(--border);
+      padding: 18px 14px;
+      display: flex; flex-direction: column; gap: 5px;
+      position: sticky; top: 0; height: 100vh; overflow-y: auto; z-index: 60;
+    }
+    .adm-group {
+      font-size: 0.68rem; font-weight: 800; letter-spacing: 1px;
+      color: var(--muted); text-transform: uppercase; padding: 12px 10px 4px;
+    }
+    .adm-nav-btn {
+      display: flex; align-items: center; justify-content: space-between;
+      width: 100%; text-align: left;
+      padding: 10px 12px; border-radius: 11px;
+      background: transparent; border: 1px solid transparent;
+      color: #cbd5e1; font-size: 0.85rem; font-weight: 600; transition: 0.16s;
+    }
+    .adm-nav-btn:hover, .adm-nav-btn.active {
+      background: linear-gradient(120deg, rgba(0, 229, 255, 0.14), rgba(99, 102, 241, 0.16));
+      border-color: rgba(0, 229, 255, 0.35); color: #fff;
+    }
+    .adm-badge-cnt {
+      padding: 2px 8px; border-radius: 99px;
+      background: rgba(0, 229, 255, 0.16); color: var(--cyan);
+      font-size: 0.72rem; font-weight: 800;
+    }
+    .adm-main { flex: 1; min-width: 0; padding: 20px 24px 60px; }
+    .adm-top {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 12px; padding-bottom: 16px;
+      border-bottom: 1px solid var(--border); margin-bottom: 22px;
+    }
+    .adm-section { display: none; }
+    .adm-section.active { display: block; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px;
+    }
+    .kpi-card small { font-size: 0.74rem; color: var(--muted); font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; }
+    .kpi-card strong { display: block; font-family: 'Space Grotesk', sans-serif; font-size: 1.85rem; margin-top: 4px; color: var(--cyan); }
+
+    .tbl-wrap {
+      overflow-x: auto; border-radius: 16px;
+      border: 1px solid var(--border); background: rgba(7, 13, 28, 0.9);
+    }
+    table.adm-tbl { width: 100%; border-collapse: collapse; min-width: 960px; }
+    .adm-tbl th {
+      text-align: left; padding: 12px 14px; font-size: 0.74rem;
+      text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted);
+      background: rgba(15, 23, 42, 0.95); border-bottom: 1px solid var(--border);
+    }
+    .adm-tbl td {
+      padding: 12px 14px; font-size: 0.84rem; border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+      vertical-align: top; color: #e2e8f0;
+    }
+    .adm-tbl tr:hover td { background: rgba(0, 229, 255, 0.03); }
+
+    .mini-select, .mini-input {
+      padding: 7px 10px; border-radius: 9px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: #050b18; color: #fff; font-size: 0.82rem;
+    }
+    .rich-editor {
+      min-height: 150px; max-height: 320px; overflow-y: auto;
+      padding: 13px; border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: #050b18; color: #fff; outline: none; line-height: 1.6;
+    }
+    .rich-editor img { max-width: 100%; max-height: 240px; border-radius: 8px; display: block; margin: 8px 0; }
+    .bar-track { height: 9px; border-radius: 99px; background: rgba(148, 163, 184, 0.15); overflow: hidden; margin-top: 6px; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, #00e5ff, #6366f1); border-radius: 99px; }
+
+    .chat-admin-grid { display: grid; grid-template-columns: 280px 1fr; gap: 16px; min-height: 480px; }
+    .bubble { max-width: 80%; padding: 11px 14px; border-radius: 13px; font-size: 0.88rem; }
+    .bubble.admin { align-self: flex-end; background: linear-gradient(135deg, #0284c7, #4f46e5); color: #fff; }
+    .bubble.cust { align-self: flex-start; background: #13213c; border: 1px solid var(--border); }
+
+    @media (max-width: 960px) {
+      .adm-shell { display: block; }
+      .adm-side { position: fixed; left: -280px; top: 0; bottom: 0; transition: left 0.25s ease; box-shadow: 20px 0 60px rgba(0,0,0,0.85); }
+      .adm-side.open { left: 0; }
+      .adm-main { padding: 16px 14px 50px; }
+      .chat-admin-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="adm-shell">
+    <!-- Admin Sidebar -->
+    <aside id="admSidebar" class="adm-side">
+      <div class="brand" style="margin-bottom:12px">
+        <img src="../assets/anowar-logo.webp" alt="Logo" style="width:42px;height:42px">
+        <div>
+          <div class="brand-title" style="font-size:1.05rem">ADMIN <span>CENTER</span></div>
+          <span class="brand-sub">Anowar Creation Control</span>
+        </div>
+      </div>
+
+      <div class="adm-group">Overview</div>
+      <button type="button" class="adm-nav-btn active" onclick="showTab('tabOverview', this)"><span>🏠 Executive Dashboard</span></button>
+      <button type="button" class="adm-nav-btn" onclick="showTab('tabOrders', this)"><span>📋 Orders &amp; Applications</span><span id="badgeOrders" class="adm-badge-cnt">0</span></button>
+
+      <div class="adm-group">Service &amp; Price Control</div>
+      <button type="button" class="adm-nav-btn" onclick="showTab('tabServices', this)"><span>🛠️ Services &amp; Pricing (34+)</span><span id="badgeServices" class="adm-badge-cnt">34</span></button>
+
+      <div class="adm-group">Content &amp; Marketing</div>
+      <button type="button" class="adm-nav-btn" onclick="showTab('tabNotices', this)"><span>📢 Pop-Up Notice &amp; Ticker</span></button>
+      <button type="button" class="adm-nav-btn" onclick="showTab('tabBanners', this)"><span>🖼️ Home Hero Banners</span></button>
+
+      <div class="adm-group">CRM &amp; Messages</div>
+      <button type="button" class="adm-nav-btn" onclick="showTab('tabCustomers', this)"><span>👥 Customers &amp; Passwords</span><span id="badgeCustomers" class="adm-badge-cnt">0</span></button>
+      <button type="button" class="adm-nav-btn" onclick="showTab('tabMessages', this);loadAdminThreads()"><span>💬 Support Chat Inbox</span><span id="badgeChats" class="adm-badge-cnt">0</span></button>
+      <button type="button" class="adm-nav-btn" onclick="showTab('tabInbox', this)"><span>✉️ Contact &amp; Subscribers</span></button>
+
+      <div class="adm-group">System</div>
+      <button type="button" class="adm-nav-btn" onclick="showTab('tabSql', this)"><span>🗄️ Database SQL Setup</span></button>
+      <a class="adm-nav-btn" href="../index.html" target="_blank"><span>🌐 Open Live Website ↗</span></a>
+      <button type="button" class="adm-nav-btn" style="margin-top:8px;background:rgba(239,68,68,0.12);border-color:rgba(239,68,68,0.3);color:#fca5a5" onclick="adminLogout()"><span>🚪 Logout Admin</span></button>
+    </aside>
+
+    <!-- Admin Main Content -->
+    <main class="adm-main">
+      <div class="adm-top">
+        <div style="display:flex;align-items:center;gap:10px">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('admSidebar').classList.toggle('open')">☰ Menu</button>
+          <div>
+            <h1 style="font-family:'Space Grotesk',sans-serif;font-size:1.5rem">Anowar Creation Command Center</h1>
+            <p id="adminEmailLabel" style="color:var(--muted);font-size:0.82rem">Verifying administrator...</p>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="reloadAllData()">↻ Refresh All</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="openModal('walkinModal')">+ Walk-In Order</button>
+          <button type="button" class="btn btn-about btn-sm" onclick="openModal('addServiceModal')">+ Add Service</button>
+        </div>
+      </div>
+
+      <!-- TAB 1: EXECUTIVE DASHBOARD -->
+      <section id="tabOverview" class="adm-section active">
+        <div class="kpi-grid">
+          <div class="kpi-card"><small>Total Revenue</small><strong id="kpiRevenue" style="color:#10b981">₹0</strong></div>
+          <div class="kpi-card"><small>Total Orders</small><strong id="kpiTotal">0</strong></div>
+          <div class="kpi-card"><small>Pending / Submitted</small><strong id="kpiPending" style="color:#fcd34d">0</strong></div>
+          <div class="kpi-card"><small>Under Process</small><strong id="kpiProcess" style="color:#38bdf8">0</strong></div>
+          <div class="kpi-card"><small>Completed</small><strong id="kpiCompleted" style="color:#6ee7b7">0</strong></div>
+          <div class="kpi-card"><small>Registered Customers</small><strong id="kpiUsers" style="color:#c084fc">0</strong></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-bottom:14px">📊 Orders Breakdown by Category</h3>
+            <div id="categoryBars" style="display:grid;gap:12px"></div>
+          </div>
+          <div class="card">
+            <h3 style="margin-bottom:14px">⚡ Quick Admin Actions</h3>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <button type="button" class="btn btn-primary btn-sm" onclick="openModal('walkinModal')">+ Create Walk-In Order</button>
+              <button type="button" class="btn btn-about btn-sm" onclick="openModal('addServiceModal')">+ Add New Service</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="showTab('tabServices', document.querySelectorAll('.adm-nav-btn')[2])">🔒 Open/Close Services</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="showTab('tabNotices', document.querySelectorAll('.adm-nav-btn')[3])">📢 Publish Pop-Up Notice</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="showTab('tabNotices', document.querySelectorAll('.adm-nav-btn')[3])">📣 Edit Running Text</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="exportOrdersCsv()">📥 Export Orders CSV</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: ORDERS & APPLICATIONS -->
+      <section id="tabOrders" class="adm-section">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+          <div>
+            <h2 style="font-family:'Space Grotesk',sans-serif;font-size:1.35rem">Orders &amp; Applications Queue</h2>
+            <p style="color:var(--muted);font-size:0.86rem">Change status, add customer notes, upload Result PDFs, or view customer PDFs.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="exportOrdersCsv()">📥 Export CSV</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="openModal('walkinModal')">+ Add Walk-In Order</button>
+          </div>
+        </div>
+
+        <div id="orderStatusTabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"></div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+          <input id="adminOrderSearch" oninput="renderOrdersTable()" placeholder="Search Order ID, Customer, Phone, Service..." style="flex:1;min-width:240px;padding:10px 14px;border-radius:11px;border:1px solid var(--border);background:var(--surface);color:#fff">
+          <select id="adminOrderServiceFilter" onchange="renderOrdersTable()" style="padding:10px 14px;border-radius:11px;border:1px solid var(--border);background:var(--surface);color:#fff">
+            <option value="">All Service Types</option>
+            <option value="voter">Voter Services</option>
+            <option value="pan">PAN Card</option>
+            <option value="aadhaar">Aadhaar &amp; PVC</option>
+            <option value="rto">DL / RC / RTO</option>
+            <option value="print">PDF Print</option>
+            <option value="front">Front Page Maker</option>
+            <option value="scholarship">Scholarship</option>
+          </select>
+        </div>
+
+        <div class="tbl-wrap">
+          <table class="adm-tbl">
+            <thead>
+              <tr>
+                <th>Order ID</th>
+                <th>Customer &amp; Phone</th>
+                <th>Service</th>
+                <th>Details &amp; Uploaded File</th>
+                <th>Amount / Pay</th>
+                <th>Status</th>
+                <th>Customer Note &amp; Result PDF</th>
+              </tr>
+            </thead>
+            <tbody id="adminOrdersBody"><tr><td colspan="7">Loading orders...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 3: SERVICES & PRICING MASTER CONTROLLER -->
+      <section id="tabServices" class="adm-section">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+          <div>
+            <h2 style="font-family:'Space Grotesk',sans-serif;font-size:1.35rem">Services &amp; Pricing Master Control (34+ Services)</h2>
+            <p style="color:var(--muted);font-size:0.86rem">Toggle any service OPEN (ON) or CLOSED (OFF), update prices, or add brand-new services.</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="openModal('addServiceModal')">+ Add New Service</button>
+        </div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
+          <input id="adminSrvSearch" oninput="renderAdminServicesGrid()" placeholder="Search services..." style="flex:1;min-width:230px;padding:10px 14px;border-radius:11px;border:1px solid var(--border);background:var(--surface);color:#fff">
+          <select id="adminSrvCatFilter" onchange="renderAdminServicesGrid()" style="padding:10px 14px;border-radius:11px;border:1px solid var(--border);background:var(--surface);color:#fff"></select>
+        </div>
+
+        <div id="adminSrvMsg" class="alert" style="margin-bottom:14px"></div>
+        <div id="adminServicesGrid" class="grid-3"></div>
+      </section>
+
+      <!-- TAB 4: POP-UP NOTICE + IMAGE & RUNNING TEXT STUDIO -->
+      <section id="tabNotices" class="adm-section">
+        <div class="grid-2">
+          <!-- Pop-Up Notice + Image Studio -->
+          <div class="form-panel">
+            <span class="pill" style="margin-bottom:8px">📢 POP-UP NOTICE + IMAGE STUDIO</span>
+            <h2 style="font-size:1.3rem;margin-bottom:6px">Publish Center Pop-Up Notice</h2>
+            <p style="color:var(--muted);font-size:0.84rem;margin-bottom:14px">Appears as a centered pop-up modal on the Home Page &amp; Member Portal, and emails active subscribers.</p>
+
+            <div class="field"><label>Notice Title *</label><input id="admNoticeTitle" placeholder="e.g. Important Holiday / Service Update"></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="document.execCommand('bold')"><b>B</b></button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="document.execCommand('italic')"><i>I</i></button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="document.execCommand('underline')"><u>U</u></button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="document.execCommand('insertUnorderedList')">• List</button>
+              <label class="btn btn-about btn-sm" style="margin:0;cursor:pointer">
+                🖼️ Upload Notice Image <input type="file" accept="image/png,image/jpeg,image/webp" hidden onchange="uploadNoticeImg(event)">
+              </label>
+            </div>
+            <div id="admNoticeEditor" class="rich-editor" contenteditable="true" data-placeholder="Write your notice message here..."></div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+              <button type="button" class="btn btn-primary" onclick="publishNoticeNow()">Publish Pop-Up Notice →</button>
+              <button type="button" class="btn btn-ghost" onclick="removeActiveNotice()">Remove Active Notice</button>
+            </div>
+            <div id="admNoticeStatus" class="alert"></div>
+          </div>
+
+          <!-- Running / Scrolling Text Controller -->
+          <div class="form-panel">
+            <span class="pill" style="margin-bottom:8px">📣 RUNNING MARQUEE TICKER</span>
+            <h2 style="font-size:1.3rem;margin-bottom:6px">Home Page Running / Scrolling Text</h2>
+            <p style="color:var(--muted);font-size:0.84rem;margin-bottom:14px">Text saved here scrolls continuously across the top of the Home Page and Customer Portal.</p>
+
+            <div class="field"><label>Running Text Message</label><textarea id="admTickerText" rows="3" placeholder="e.g. ★ Voter PDF Without OTP & SNU PDF Print services are LIVE now! ★" oninput="previewTickerLive()"></textarea></div>
+            <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:14px">
+              <div><label style="font-size:0.8rem;color:var(--muted);display:block;margin-bottom:4px">Text Color</label><input id="admTickerColor" type="color" value="#fde047" onchange="previewTickerLive()" style="width:56px;height:36px;border-radius:8px;border:1px solid var(--border);background:#050b18"></div>
+              <label class="check-item" style="margin-top:14px"><input id="admTickerEnabled" type="checkbox" onchange="previewTickerLive()"> Enable Running Text on Website</label>
+            </div>
+
+            <div style="font-size:0.75rem;color:var(--cyan);font-weight:800;margin-bottom:6px">LIVE MARQUEE PREVIEW:</div>
+            <div id="admTickerPreview" class="ac-ticker" style="border-radius:12px;border:1px solid var(--border);margin-bottom:16px">
+              <span class="ac-ticker-badge">📢 LIVE</span>
+              <div class="ac-ticker-viewport"><div id="admTickerPreviewTrack" class="ac-ticker-track"><span>Preview running text...</span><span>Preview running text...</span></div></div>
+            </div>
+
+            <button type="button" class="btn btn-primary" style="width:100%" onclick="saveRunningTicker()">Save Running Text →</button>
+            <div id="admTickerStatus" class="alert"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: HOME HERO BANNER SLIDER -->
+      <section id="tabBanners" class="adm-section">
+        <div class="grid-2">
+          <div class="form-panel">
+            <h2 style="font-size:1.3rem;margin-bottom:12px">🖼️ Upload Home Hero Banner</h2>
+            <form id="bannerUploadForm">
+              <div class="field"><label>Banner Image (JPG/PNG/WEBP, max 5MB) *</label><input id="bnrFile" type="file" accept="image/*" required></div>
+              <div class="field"><label>Banner Title</label><input id="bnrTitle" placeholder="e.g. Fast PAN & Voter Services"></div>
+              <div class="field"><label>Description</label><textarea id="bnrDesc" rows="2" placeholder="Short description..."></textarea></div>
+              <div class="form-grid">
+                <div class="field"><label>Button Text</label><input id="bnrBtnText" placeholder="e.g. Apply Now"></div>
+                <div class="field"><label>Button Link URL</label><input id="bnrBtnUrl" placeholder="https://..."></div>
+              </div>
+              <div class="field"><label>Sort Order</label><input id="bnrOrder" type="number" value="1"></div>
+              <button id="bnrSaveBtn" class="btn btn-primary" type="submit" style="width:100%">Publish Banner →</button>
+            </form>
+            <div id="bnrStatus" class="alert"></div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-bottom:12px">Active &amp; Saved Banners</h3>
+            <div id="adminBannersList" style="display:grid;gap:12px"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: CUSTOMER CRM & TEMPORARY PASSWORD -->
+      <section id="tabCustomers" class="adm-section">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+          <div><h2 style="font-family:'Space Grotesk',sans-serif;font-size:1.35rem">Customer CRM &amp; Account Management</h2><p style="color:var(--muted);font-size:0.86rem">View customer profiles, order history, edit details, or generate temporary passwords.</p></div>
+          <input id="adminCustSearch" oninput="renderCustomersTable()" placeholder="Search customer name, email, mobile..." style="padding:10px 14px;border-radius:11px;border:1px solid var(--border);background:var(--surface);color:#fff;min-width:250px">
+        </div>
+        <div class="tbl-wrap">
+          <table class="adm-tbl">
+            <thead><tr><th>Customer Name</th><th>Email</th><th>Mobile</th><th>Orders</th><th>Total Spend</th><th>Joined</th><th>Actions</th></tr></thead>
+            <tbody id="adminCustomersBody"><tr><td colspan="7">Loading customers...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB 7: LIVE SUPPORT CHAT INBOX -->
+      <section id="tabMessages" class="adm-section">
+        <div class="chat-admin-grid">
+          <div class="card" style="padding:14px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+              <strong>Customer Threads</strong>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="loadAdminThreads()">↻</button>
+            </div>
+            <div id="admThreadsList" style="display:grid;gap:8px;max-height:420px;overflow-y:auto"></div>
+          </div>
+
+          <div class="card" style="padding:0;display:flex;flex-direction:column;overflow:hidden">
+            <div id="admChatTitle" style="padding:14px 18px;border-bottom:1px solid var(--border);font-weight:700">Select a conversation</div>
+            <div id="admChatMsgs" style="flex:1;padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;max-height:340px"></div>
+            <form id="admReplyForm" style="padding:12px;border-top:1px solid var(--border);display:flex;gap:8px;background:rgba(5,11,24,0.9)">
+              <input id="admReplyInput" placeholder="Write reply to customer..." style="flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:#0d172a;color:#fff">
+              <button type="submit" class="btn btn-primary btn-sm">Reply →</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 8: CONTACT FORM & SUBSCRIBERS -->
+      <section id="tabInbox" class="adm-section">
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-bottom:12px">✉️ Public Contact Form Messages</h3>
+            <div id="contactInboxList" style="display:grid;gap:10px;max-height:460px;overflow-y:auto"></div>
+          </div>
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+              <h3>📬 Email Subscribers (<span id="subCount">0</span>)</h3>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="copySubscribers()">Copy Emails</button>
+            </div>
+            <div id="subscribersList" style="display:grid;gap:8px;max-height:460px;overflow-y:auto"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 9: SQL SETUP SCRIPT -->
+      <section id="tabSql" class="adm-section">
+        <div class="form-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+            <div><h2>🗄️ Complete Supabase SQL Setup</h2><p style="color:var(--muted);font-size:0.86rem">Run <code>supabase-ultra-setup.sql</code> in your Supabase SQL Editor to seed all 34 services and enable all Admin features.</p></div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('sqlPreviewBox').value).then(()=>alert('SQL Copied!'))">Copy SQL</button>
+          </div>
+          <textarea id="sqlPreviewBox" rows="16" readonly style="font-family:monospace;font-size:0.8rem"></textarea>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Walk-In / Manual Order Modal -->
+  <div id="walkinModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('walkinModal')">
+    <div class="modal-card" style="width:min(500px,100%)">
+      <button class="modal-close" type="button" onclick="closeModal('walkinModal')">✕</button>
+      <h2 style="font-size:1.4rem;margin-bottom:12px">+ Create Walk-In / Manual Order</h2>
+      <form id="walkinForm">
+        <div class="field"><label>Customer Name *</label><input id="wiName" required></div>
+        <div class="field"><label>Mobile Number *</label><input id="wiPhone" required></div>
+        <div class="field"><label>Service *</label><select id="wiService"></select></div>
+        <div class="form-grid">
+          <div class="field"><label>Amount (₹)</label><input id="wiAmount" type="number" value="0"></div>
+          <div class="field"><label>Payment Method</label><select id="wiPay"><option>Cash</option><option>UPI</option><option>Confirm Later</option></select></div>
+        </div>
+        <div class="field"><label>Requirement / Details</label><textarea id="wiReq" rows="3" required></textarea></div>
+        <button class="btn btn-primary" type="submit" style="width:100%">Create Order →</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add New Service Modal -->
+  <div id="addServiceModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('addServiceModal')">
+    <div class="modal-card" style="width:min(520px,100%)">
+      <button class="modal-close" type="button" onclick="closeModal('addServiceModal')">✕</button>
+      <h2 style="font-size:1.4rem;margin-bottom:12px">+ Add New Service to Portal</h2>
+      <form id="newSrvForm">
+        <div class="form-grid">
+          <div class="field"><label>Service Name *</label><input id="nsName" required placeholder="e.g. Caste Certificate Apply"></div>
+          <div class="field"><label>Short Subtitle *</label><input id="nsSub" required placeholder="e.g. SC / ST / OBC Online"></div>
+        </div>
+        <div class="form-grid">
+          <div class="field"><label>Category *</label><select id="nsCat"></select></div>
+          <div class="field"><label>Card Accent Color</label><select id="nsAccent"><option value="cyan">Cyan</option><option value="emerald">Emerald Green</option><option value="amber">Amber Gold</option><option value="violet">Violet</option><option value="pink">Pink</option><option value="blue">Royal Blue</option></select></div>
+        </div>
+        <div class="form-grid">
+          <div class="field"><label>Icon Emoji *</label><input id="nsIcon" value="🛠️" required></div>
+          <div class="field"><label>Price (₹)</label><input id="nsPrice" type="number" value="0" min="0"></div>
+        </div>
+        <div class="field"><label>Description *</label><textarea id="nsDesc" rows="2" required placeholder="Describe what the customer gets..."></textarea></div>
+        <button class="btn btn-primary" type="submit" style="width:100%">Save &amp; Publish Service →</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Customer Detail & Temp Password Modal -->
+  <div id="custModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('custModal')">
+    <div class="modal-card">
+      <button class="modal-close" type="button" onclick="closeModal('custModal')">✕</button>
+      <h2 id="cmTitle" style="font-size:1.45rem;margin-bottom:12px">Customer Profile</h2>
+      <form id="cmEditForm">
+        <input type="hidden" id="cmAuthId">
+        <div class="form-grid">
+          <div class="field"><label>Name</label><input id="cmName" required></div>
+          <div class="field"><label>Mobile</label><input id="cmPhone" required></div>
+        </div>
+        <div class="field"><label>Email</label><input id="cmEmail" readonly style="opacity:0.7"></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+          <button type="button" class="btn btn-about btn-sm" onclick="generateTempPwd()">🔑 Generate Temporary Password</button>
+        </div>
+      </form>
+      <div id="cmMsg" class="alert"></div>
+      <h3 style="margin:18px 0 10px;font-size:1.05rem">Order History</h3>
+      <div id="cmOrdersList" style="display:grid;gap:8px;max-height:240px;overflow-y:auto"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../config/supabase.js"></script>
+  <script src="../js/portal-core.js"></script>
+  <script src="../js/services-catalog.js"></script>
+  <script>
+    const ADMIN_EMAIL = 'anowarali2707@outlook.com';
+    const STATUS_LIST = ['Application Submitted', 'Under Process', 'Successfully Completed', 'Declined', 'Rejected'];
+    let adminUser = null;
+    let allOrders = [];
+    let allProfiles = [];
+    let allServices = [];
+    let allSubscribers = [];
+    let currentOrderTab = 'All';
+    let activeAdminConvId = null;
+
+    function normStatus(v) {
+      const s = String(v || '').toLowerCase();
+      if (s.includes('reject')) return 'Rejected';
+      if (s.includes('declin')) return 'Declined';
+      if (s.includes('complete')) return 'Successfully Completed';
+      if (s.includes('process')) return 'Under Process';
+      return 'Application Submitted';
+    }
+
+    function showTab(id, btn) {
+      document.querySelectorAll('.adm-section').forEach(s => s.classList.toggle('active', s.id === id));
+      document.querySelectorAll('.adm-nav-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.getElementById('admSidebar').classList.remove('open');
+    }
+
+    async function adminLogout() {
+      await supabaseClient.auth.signOut();
+      window.location.href = '../auth/admin-login.html';
+    }
+
+    async function reloadAllData() {
+      const [ordRes, profRes, subRes, contactRes] = await Promise.all([
+        supabaseClient.from('orders').select('*').order('created_at', { ascending: false }),
+        supabaseClient.from('profiles').select('*'),
+        supabaseClient.from('email_subscribers').select('*').order('created_at', { ascending: false }),
+        supabaseClient.from('contact_messages').select('*').order('created_at', { ascending: false }).limit(50)
+      ]);
+
+      allOrders = ordRes.data || [];
+      allProfiles = (profRes.data || []).filter(p => String(p.email || '').toLowerCase() !== ADMIN_EMAIL);
+      allSubscribers = subRes.data || [];
+      allServices = await getMergedServices();
+
+      document.getElementById('badgeOrders').textContent = allOrders.length;
+      document.getElementById('badgeCustomers').textContent = allProfiles.length;
+      document.getElementById('badgeServices').textContent = allServices.length;
+      document.getElementById('subCount').textContent = allSubscribers.length;
+
+      // KPIs
+      const rev = allOrders.reduce((s, o) => s + (Number(o.amount) || 0), 0);
+      const pend = allOrders.filter(o => normStatus(o.status) === 'Application Submitted').length;
+      const proc = allOrders.filter(o => normStatus(o.status) === 'Under Process').length;
+      const comp = allOrders.filter(o => normStatus(o.status) === 'Successfully Completed').length;
+      document.getElementById('kpiRevenue').textContent = '₹' + rev.toLocaleString('en-IN');
+      document.getElementById('kpiTotal').textContent = allOrders.length;
+      document.getElementById('kpiPending').textContent = pend;
+      document.getElementById('kpiProcess').textContent = proc;
+      document.getElementById('kpiCompleted').textContent = comp;
+      document.getElementById('kpiUsers').textContent = allProfiles.length;
+
+      renderOverviewBars();
+      renderOrderTabs();
+      renderOrdersTable();
+      renderAdminServicesGrid();
+      renderCustomersTable();
+      renderInboxAndSubs(contactRes.data || []);
+      await loadNoticeAndTickerAdmin();
+      await loadBannersAdmin();
+    }
+
+    function renderOverviewBars() {
+      const cats = [
+        { label: 'Voter Services', count: allOrders.filter(o => /voter|epic/i.test(o.service)).length },
+        { label: 'PAN Card Services', count: allOrders.filter(o => /pan/i.test(o.service)).length },
+        { label: 'Aadhaar & PVC Card', count: allOrders.filter(o => /aadhaar|pvc|eid|signature/i.test(o.service)).length },
+        { label: 'RTO / DL / RC', count: allOrders.filter(o => /dl|rc|driving|learner|challan|puc/i.test(o.service)).length },
+        { label: 'Student / Print / Front Page', count: allOrders.filter(o => /print|front|scholarship|svmcm|nsp/i.test(o.service)).length }
+      ];
+      const max = Math.max(1, ...cats.map(c => c.count));
+      document.getElementById('categoryBars').innerHTML = cats.map(c => `
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:0.84rem"><span>${c.label}</span><strong>${c.count}</strong></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.round((c.count / max) * 100)}%"></div></div>
+        </div>
+      `).join('');
+    }
+
+    function renderOrderTabs() {
+      const tabs = ['All', ...STATUS_LIST];
+      document.getElementById('orderStatusTabs').innerHTML = tabs.map(t => {
+        const cnt = t === 'All' ? allOrders.length : allOrders.filter(o => normStatus(o.status) === t).length;
+        const active = currentOrderTab === t;
+        return `<button type="button" class="btn ${active ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="currentOrderTab='${t}';renderOrderTabs();renderOrdersTable()">${t} (${cnt})</button>`;
+      }).join('');
+    }
+
+    async function signedStorageUrl(bucket, path) {
+      const { data } = await supabaseClient.storage.from(bucket).createSignedUrl(path, 3600);
+      return data?.signedUrl || '';
+    }
+
+    async function renderOrdersTable() {
+      const body = document.getElementById('adminOrdersBody');
+      const q = (document.getElementById('adminOrderSearch').value || '').toLowerCase().trim();
+      const sFilter = document.getElementById('adminOrderServiceFilter').value;
+
+      const list = allOrders.filter(o => {
+        const matchStatus = currentOrderTab === 'All' || normStatus(o.status) === currentOrderTab;
+        const matchQ = !q || [o.order_id, o.customer_name, o.phone, o.service, o.requirement].join(' ').toLowerCase().includes(q);
+        const srv = String(o.service || '').toLowerCase();
+        const matchSrv = !sFilter
+          || (sFilter === 'voter' && /voter|epic/.test(srv))
+          || (sFilter === 'pan' && /pan/.test(srv))
+          || (sFilter === 'aadhaar' && /aadhaar|pvc|eid|signature/.test(srv))
+          || (sFilter === 'rto' && /dl|rc|driving|learner|challan|puc/.test(srv))
+          || (sFilter === 'print' && /print/.test(srv))
+          || (sFilter === 'front' && /front/.test(srv))
+          || (sFilter === 'scholarship' && /scholarship|svmcm|nsp/.test(srv));
+        return matchStatus && matchQ && matchSrv;
+      });
+
+      if (!list.length) {
+        body.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px">No orders match this filter.</td></tr>';
+        return;
+      }
+
+      const rowsHtml = await Promise.all(list.map(async o => {
+        const oid = escHtml(o.order_id);
+        const curSt = normStatus(o.status);
+        let custFileLink = '';
+        if (o.file_path) {
+          const url = await signedStorageUrl('pdf-orders', o.file_path);
+          if (url) custFileLink = `<div style="margin-top:6px"><a href="${url}" target="_blank" style="color:var(--cyan);font-weight:700">📄 Open Customer PDF ↗</a></div>`;
+        }
+        let resFileLink = '';
+        if (o.result_file_path) {
+          const rUrl = await signedStorageUrl('service-results', o.result_file_path);
+          if (rUrl) resFileLink = `<div style="margin-top:4px"><a href="${rUrl}" target="_blank" style="color:#6ee7b7;font-weight:700">✅ View Result PDF ↗</a></div>`;
+        }
+
+        return `
+          <tr>
+            <td><strong>${oid}</strong><div style="font-size:0.72rem;color:var(--muted)">${o.created_at ? new Date(o.created_at).toLocaleDateString('en-IN') : ''}</div></td>
+            <td><strong>${escHtml(o.customer_name || '—')}</strong><div style="font-size:0.78rem;color:var(--cyan)">${escHtml(o.phone || '—')}</div></td>
+            <td><span class="pill" style="font-size:0.72rem">${escHtml(o.service)}</span></td>
+            <td style="max-width:240px">${escHtml(String(o.requirement || '').split('AFP_HTML:')[0])}${custFileLink}</td>
+            <td><strong>₹${Number(o.amount) || 0}</strong><div style="font-size:0.75rem;color:var(--muted)">${escHtml(o.payment_method || 'N/A')}</div></td>
+            <td>
+              <select class="mini-select" onchange="changeOrderStatus('${oid}', this.value)">
+                ${STATUS_LIST.map(s => `<option value="${s}" ${s === curSt ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+            </td>
+            <td style="min-width:230px">
+              <div style="display:flex;gap:6px;margin-bottom:6px">
+                <input id="note_${oid}" class="mini-input" style="flex:1" value="${escHtml(o.admin_note || '')}" placeholder="Note for customer...">
+                <button type="button" class="btn btn-primary btn-sm" onclick="saveNote('${oid}')">Save</button>
+              </div>
+              <label class="btn btn-ghost btn-sm" style="width:100%;font-size:0.75rem;cursor:pointer">
+                📤 ${o.result_file_path ? 'Replace Result PDF' : 'Upload Result PDF'}
+                <input type="file" accept="application/pdf" hidden onchange="uploadResultPdf('${oid}', '${escHtml(o.user_id || '')}', this)">
+              </label>
+              ${resFileLink}
+            </td>
+          </tr>
+        `;
+      }));
+      body.innerHTML = rowsHtml.join('');
+    }
+
+    async function changeOrderStatus(orderId, newStatus) {
+      let reason = '';
+      if (newStatus === 'Declined' || newStatus === 'Rejected') {
+        reason = prompt(`Enter reason for ${newStatus}:`) || '';
+        if (!reason.trim()) { alert('Reason is required.'); return renderOrdersTable(); }
+      }
+      const saved = newStatus + (reason.trim() ? ' — Reason: ' + reason.trim() : '');
+      const { error } = await supabaseClient.from('orders').update({ status: saved }).eq('order_id', orderId);
+      if (error) return alert('Error: ' + error.message);
+      await reloadAllData();
+    }
+
+    async function saveNote(orderId) {
+      const val = document.getElementById('note_' + orderId)?.value?.trim() || '';
+      const { error } = await supabaseClient.from('orders').update({ admin_note: val }).eq('order_id', orderId);
+      if (error) return alert('Error: ' + error.message);
+      alert('Customer note saved!');
+      await reloadAllData();
+    }
+
+    async function uploadResultPdf(orderId, userId, input) {
+      const file = input.files?.[0];
+      if (!file) return;
+      const folder = userId || 'walkin';
+      const path = `${folder}/orders/${orderId}-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const { error: upErr } = await supabaseClient.storage.from('service-results').upload(path, file, { contentType: 'application/pdf', upsert: true });
+      if (upErr) return alert('Upload error: ' + upErr.message);
+      await supabaseClient.from('orders').update({ result_file_path: path }).eq('order_id', orderId);
+      alert('Result PDF uploaded! Customer can now download it from My Orders.');
+      await reloadAllData();
+    }
+
+    function exportOrdersCsv() {
+      const headers = ['Order ID', 'Customer', 'Phone', 'Service', 'Amount', 'Payment', 'Status', 'Date', 'Requirement'];
+      const lines = [headers.join(',')];
+      allOrders.forEach(o => {
+        lines.push([o.order_id, o.customer_name, o.phone, o.service, o.amount, o.payment_method, o.status, o.created_at, String(o.requirement || '').replace(/[
+,]+/g, ' ')].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+      });
+      const blob = new Blob([lines.join('
+')], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `anowar-creation-orders-${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+    }
+
+    // --- SERVICES & PRICING MASTER CONTROL ---
+    function renderAdminServicesGrid() {
+      const grid = document.getElementById('adminServicesGrid');
+      const q = (document.getElementById('adminSrvSearch').value || '').toLowerCase().trim();
+      const cat = document.getElementById('adminSrvCatFilter').value;
+
+      const list = allServices.filter(s => (!cat || s.category === cat) && (!q || (s.name + ' ' + s.subtitle).toLowerCase().includes(q)));
+      grid.innerHTML = list.map((s, idx) => {
+        const k = escHtml(s.service_key);
+        const isPrint = s.service_key === 'pdf-print';
+        return `
+          <article class="card" style="border-top:3px solid ${s.is_active ? '#10b981' : '#ef4444'}">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+              <span style="font-size:1.5rem">${escHtml(s.icon)}</span>
+              <span class="status-badge ${s.is_active ? 'completed' : 'rejected'}">${s.is_active ? '● OPEN (ON)' : '🔒 CLOSED (OFF)'}</span>
+            </div>
+            <h3>${escHtml(s.name)}</h3>
+            <p style="font-size:0.8rem;margin-bottom:12px">${escHtml(s.subtitle || s.description)}</p>
+
+            ${isPrint ? `
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+                <div><label style="font-size:0.72rem;color:var(--muted)">B&W ₹/pg</label><input id="bw_${k}" class="mini-input" style="width:100%" type="number" value="${s.price_details?.bw_price ?? 5}"></div>
+                <div><label style="font-size:0.72rem;color:var(--muted)">Color ₹/pg</label><input id="col_${k}" class="mini-input" style="width:100%" type="number" value="${s.price_details?.color_price ?? 10}"></div>
+              </div>
+            ` : `
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+                <div><label style="font-size:0.72rem;color:var(--muted)">Price (₹)</label><input id="pr_${k}" class="mini-input" style="width:100%" type="number" value="${Number(s.price) || 0}"></div>
+                <div><label style="font-size:0.72rem;color:var(--muted)">Unit</label><input id="un_${k}" class="mini-input" style="width:100%" value="${escHtml(s.price_unit || 'per service')}"></div>
+              </div>
+            `}
+
+            <div style="display:flex;gap:8px">
+              <button type="button" class="btn ${s.is_active ? 'btn-ghost' : 'btn-primary'} btn-sm" style="flex:1" onclick="toggleServiceState('${k}', ${idx})">${s.is_active ? '🔒 Close Service' : '✅ Open Service'}</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="saveServiceRate('${k}')">💾 Save</button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    async function toggleServiceState(key, idx) {
+      const s = allServices.find(x => x.service_key === key);
+      if (!s) return;
+      const msg = document.getElementById('adminSrvMsg');
+      msg.className = 'alert show info'; msg.textContent = `Updating ${s.name}...`;
+      const payload = {
+        service_key: s.service_key,
+        name: s.name,
+        description: s.description || s.subtitle || '',
+        icon: s.icon || '🛠️',
+        price: Number(s.price) || 0,
+        price_unit: s.price_unit || 'per service',
+        price_details: { ...(s.price_details || {}), category: s.category, subtitle: s.subtitle, accent: s.accent },
+        is_active: !s.is_active,
+        is_custom: !!s.is_custom,
+        sort_order: idx + 1,
+        updated_at: new Date().toISOString()
+      };
+      const { error } = await supabaseClient.from('portal_services').upsert(payload, { onConflict: 'service_key' });
+      if (error) { msg.className = 'alert show error'; msg.textContent = error.message; return; }
+      msg.className = 'alert show success'; msg.textContent = `${s.name} is now ${!s.is_active ? 'OPEN (Available)' : 'CLOSED (Under Maintenance)'}.`;
+      await reloadAllData();
+    }
+
+    async function saveServiceRate(key) {
+      const s = allServices.find(x => x.service_key === key);
+      if (!s) return;
+      const msg = document.getElementById('adminSrvMsg');
+      let price = Number(document.getElementById('pr_' + key)?.value ?? s.price) || 0;
+      let unit = document.getElementById('un_' + key)?.value?.trim() || s.price_unit || 'per service';
+      let details = { ...(s.price_details || {}), category: s.category, subtitle: s.subtitle, accent: s.accent };
+      if (key === 'pdf-print') {
+        const bw = Number(document.getElementById('bw_' + key)?.value ?? 5);
+        const col = Number(document.getElementById('col_' + key)?.value ?? 10);
+        price = bw;
+        details.bw_price = bw;
+        details.color_price = col;
+      }
+      const { error } = await supabaseClient.from('portal_services').upsert({
+        service_key: s.service_key,
+        name: s.name,
+        description: s.description || '',
+        icon: s.icon || '🛠️',
+        price,
+        price_unit: unit,
+        price_details: details,
+        is_active: s.is_active,
+        is_custom: !!s.is_custom,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'service_key' });
+      if (error) { msg.className = 'alert show error'; msg.textContent = error.message; return; }
+      msg.className = 'alert show success'; msg.textContent = `Saved pricing for ${s.name}!`;
+      await reloadAllData();
+    }
+
+    document.getElementById('newSrvForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('nsName').value.trim();
+      const sub = document.getElementById('nsSub').value.trim();
+      const cat = document.getElementById('nsCat').value;
+      const accent = document.getElementById('nsAccent').value;
+      const icon = document.getElementById('nsIcon').value.trim() || '🛠️';
+      const price = Number(document.getElementById('nsPrice').value) || 0;
+      const desc = document.getElementById('nsDesc').value.trim();
+      const key = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Math.floor(100 + Math.random() * 899);
+
+      const { error } = await supabaseClient.from('portal_services').insert({
+        service_key: key,
+        name,
+        description: desc,
+        icon,
+        price,
+        price_unit: 'per service',
+        price_details: { category: cat, subtitle: sub, accent },
+        is_active: true,
+        is_custom: true,
+        sort_order: 200
+      });
+      if (error) return alert('Error adding service: ' + error.message);
+      closeModal('addServiceModal');
+      e.target.reset();
+      await reloadAllData();
+    });
+
+    // --- POP-UP NOTICE + IMAGE & RUNNING TEXT ---
+    async function loadNoticeAndTickerAdmin() {
+      const { data: n } = await supabaseClient.from('site_notices').select('*').eq('is_active', true).order('updated_at', { ascending: false }).limit(1).maybeSingle();
+      if (n) {
+        document.getElementById('admNoticeTitle').value = n.title || '';
+        document.getElementById('admNoticeEditor').innerHTML = buildNoticeHtml(n);
+      }
+      const { data: t } = await supabaseClient.from('site_home_banner_settings').select('*').eq('id', 1).maybeSingle();
+      if (t) {
+        document.getElementById('admTickerText').value = t.ticker_text || '';
+        document.getElementById('admTickerColor').value = t.ticker_color || '#fde047';
+        document.getElementById('admTickerEnabled').checked = !!t.ticker_enabled;
+        previewTickerLive();
+      }
+    }
+
+    function previewTickerLive() {
+      const txt = document.getElementById('admTickerText').value.trim() || 'Preview running text...';
+      const col = document.getElementById('admTickerColor').value;
+      const box = document.getElementById('admTickerPreview');
+      box.style.setProperty('--ac-ticker-color', col);
+      document.getElementById('admTickerPreviewTrack').innerHTML = `<span>✦ ${escHtml(txt)}</span><span>✦ ${escHtml(txt)}</span>`;
+    }
+
+    async function saveRunningTicker() {
+      const status = document.getElementById('admTickerStatus');
+      const payload = {
+        id: 1,
+        ticker_text: document.getElementById('admTickerText').value.trim(),
+        ticker_color: document.getElementById('admTickerColor').value,
+        ticker_enabled: document.getElementById('admTickerEnabled').checked,
+        updated_at: new Date().toISOString()
+      };
+      const { error } = await supabaseClient.from('site_home_banner_settings').upsert(payload, { onConflict: 'id' });
+      if (error) { status.className = 'alert show error'; status.textContent = error.message; return; }
+      status.className = 'alert show success'; status.textContent = 'Running text saved! It is now scrolling across the Home Page & Customer Portal.';
+    }
+
+    async function uploadNoticeImg(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const status = document.getElementById('admNoticeStatus');
+      status.className = 'alert show info'; status.textContent = 'Uploading notice image...';
+      const path = `notices/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const { data, error } = await supabaseClient.storage.from('notice-images').upload(path, file, { contentType: file.type, upsert: false });
+      if (error) { status.className = 'alert show error'; status.textContent = error.message; return; }
+      const url = supabaseClient.storage.from('notice-images').getPublicUrl(data.path).data.publicUrl;
+      const img = document.createElement('img');
+      img.src = url; img.alt = 'Notice Image';
+      document.getElementById('admNoticeEditor').appendChild(img);
+      status.className = 'alert show success'; status.textContent = 'Image added to notice! Click Publish Pop-Up Notice to go live.';
+    }
+
+    async function publishNoticeNow() {
+      const title = document.getElementById('admNoticeTitle').value.trim();
+      const html = document.getElementById('admNoticeEditor').innerHTML.trim();
+      const status = document.getElementById('admNoticeStatus');
+      if (!title || !html) { status.className = 'alert show error'; status.textContent = 'Enter a title and message/image.'; return; }
+      status.className = 'alert show info'; status.textContent = 'Publishing notice...';
+      await supabaseClient.from('site_notices').update({ is_active: false }).eq('is_active', true);
+      const { data, error } = await supabaseClient.from('site_notices').insert({
+        title, content: html, message: html, body: html, is_active: true, updated_at: new Date().toISOString(), created_by: adminUser.id
+      }).select().single();
+      if (error) { status.className = 'alert show error'; status.textContent = error.message; return; }
+      status.className = 'alert show success'; status.textContent = 'Pop-Up Notice published! Emailing subscribers...';
+      try { await supabaseClient.functions.invoke('send-site-notice-email', { body: { notice_id: data.id } }); } catch (_) {}
+    }
+
+    async function removeActiveNotice() {
+      await supabaseClient.from('site_notices').update({ is_active: false }).eq('is_active', true);
+      document.getElementById('admNoticeTitle').value = '';
+      document.getElementById('admNoticeEditor').innerHTML = '';
+      const status = document.getElementById('admNoticeStatus');
+      status.className = 'alert show success'; status.textContent = 'Active notice removed.';
+    }
+
+    // --- HERO BANNERS ---
+    async function loadBannersAdmin() {
+      const { data } = await supabaseClient.from('site_home_banners').select('*').order('sort_order', { ascending: true });
+      const box = document.getElementById('adminBannersList');
+      if (!data?.length) { box.innerHTML = '<p style="color:var(--muted)">No custom banners uploaded yet.</p>'; return; }
+      box.innerHTML = data.map(b => `
+        <div style="display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;background:rgba(5,11,24,0.85);border:1px solid var(--border)">
+          <img src="${escHtml(b.image_url)}" style="width:72px;height:52px;object-fit:cover;border-radius:8px">
+          <div style="flex:1"><strong>${escHtml(b.title || 'Banner')}</strong><div style="font-size:0.76rem;color:var(--muted)">Order: ${b.sort_order}</div></div>
+          <button type="button" class="btn btn-ghost btn-sm" style="color:#fca5a5" onclick="deleteBanner('${b.id}')">Delete</button>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('bannerUploadForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const file = document.getElementById('bnrFile').files?.[0];
+      if (!file) return;
+      const status = document.getElementById('bnrStatus');
+      status.className = 'alert show info'; status.textContent = 'Uploading banner...';
+      const path = `${adminUser.id}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const { data, error } = await supabaseClient.storage.from('site-home-banners').upload(path, file, { contentType: file.type });
+      if (error) { status.className = 'alert show error'; status.textContent = error.message; return; }
+      const url = supabaseClient.storage.from('site-home-banners').getPublicUrl(data.path).data.publicUrl;
+      await supabaseClient.from('site_home_banners').insert({
+        image_url: url,
+        title: document.getElementById('bnrTitle').value.trim(),
+        description: document.getElementById('bnrDesc').value.trim(),
+        button_text: document.getElementById('bnrBtnText').value.trim(),
+        button_url: document.getElementById('bnrBtnUrl').value.trim(),
+        sort_order: Number(document.getElementById('bnrOrder').value) || 1,
+        is_active: true
+      });
+      e.target.reset();
+      status.className = 'alert show success'; status.textContent = 'Hero Banner published!';
+      await loadBannersAdmin();
+    });
+
+    async function deleteBanner(id) {
+      if (!confirm('Delete this banner?')) return;
+      await supabaseClient.from('site_home_banners').delete().eq('id', id);
+      await loadBannersAdmin();
+    }
+
+    // --- CUSTOMER CRM ---
+    function renderCustomersTable() {
+      const body = document.getElementById('adminCustomersBody');
+      const q = (document.getElementById('adminCustSearch').value || '').toLowerCase().trim();
+      const list = allProfiles.filter(p => !q || [p.name, p.email, p.mobile_number].join(' ').toLowerCase().includes(q));
+      if (!list.length) { body.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted)">No customers found.</td></tr>'; return; }
+      body.innerHTML = list.map(p => {
+        const custOrders = allOrders.filter(o => String(o.user_id) === String(p.auth_id));
+        const spend = custOrders.reduce((s, o) => s + (Number(o.amount) || 0), 0);
+        return `
+          <tr>
+            <td><strong>${escHtml(p.name || 'Customer')}</strong></td>
+            <td>${escHtml(p.email || '—')}</td>
+            <td>${escHtml(p.mobile_number || '—')}</td>
+            <td>${custOrders.length}</td>
+            <td>₹${spend.toLocaleString('en-IN')}</td>
+            <td>${p.account_created ? new Date(p.account_created).toLocaleDateString('en-IN') : '—'}</td>
+            <td><button type="button" class="btn btn-primary btn-sm" onclick="openCustModal('${escHtml(p.auth_id)}')">Manage</button></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openCustModal(authId) {
+      const p = allProfiles.find(x => String(x.auth_id) === String(authId));
+      if (!p) return;
+      document.getElementById('cmAuthId').value = p.auth_id;
+      document.getElementById('cmTitle').textContent = p.name || 'Customer';
+      document.getElementById('cmName').value = p.name || '';
+      document.getElementById('cmPhone').value = p.mobile_number || '';
+      document.getElementById('cmEmail').value = p.email || '';
+      document.getElementById('cmMsg').className = 'alert';
+
+      const custOrders = allOrders.filter(o => String(o.user_id) === String(p.auth_id));
+      document.getElementById('cmOrdersList').innerHTML = custOrders.length
+        ? custOrders.map(o => `<div style="padding:10px;border-radius:10px;background:rgba(5,11,24,0.85);border:1px solid var(--border);font-size:0.84rem"><strong>${escHtml(o.order_id)}</strong> • ${escHtml(o.service)} • <span style="color:var(--cyan)">${escHtml(o.status)}</span></div>`).join('')
+        : '<p style="color:var(--muted);font-size:0.84rem">No orders yet.</p>';
+      openModal('custModal');
+    }
+
+    document.getElementById('cmEditForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('cmAuthId').value;
+      const msg = document.getElementById('cmMsg');
+      const { error } = await supabaseClient.from('profiles').update({
+        name: document.getElementById('cmName').value.trim(),
+        mobile_number: document.getElementById('cmPhone').value.trim()
+      }).eq('auth_id', id);
+      if (error) { msg.className = 'alert show error'; msg.textContent = error.message; return; }
+      msg.className = 'alert show success'; msg.textContent = 'Customer profile updated!';
+      await reloadAllData();
+    });
+
+    async function generateTempPwd() {
+      const id = document.getElementById('cmAuthId').value;
+      const msg = document.getElementById('cmMsg');
+      msg.className = 'alert show info'; msg.textContent = 'Generating temporary password...';
+      try {
+        const { data, error } = await supabaseClient.functions.invoke('admin-customer-management', { body: { action: 'temporary_password', user_id: id } });
+        if (error || !data?.temporary_password) throw new Error(data?.message || error?.message || 'Edge function unavailable');
+        msg.className = 'alert show success';
+        msg.innerHTML = `<strong>Temporary Password:</strong> <code>${escHtml(data.temporary_password)}</code> (Share privately with customer)`;
+      } catch (err) {
+        msg.className = 'alert show error'; msg.textContent = err.message;
+      }
+    }
+
+    // --- LIVE SUPPORT CHAT ---
+    async function loadAdminThreads() {
+      const { data } = await supabaseClient.from('support_conversations').select('*').order('updated_at', { ascending: false });
+      const box = document.getElementById('admThreadsList');
+      document.getElementById('badgeChats').textContent = (data || []).length;
+      if (!data?.length) { box.innerHTML = '<p style="color:var(--muted);font-size:0.84rem">No messages yet.</p>'; return; }
+      if (!activeAdminConvId) activeAdminConvId = data[0].id;
+      box.innerHTML = data.map(c => `
+        <button type="button" class="btn ${c.id === activeAdminConvId ? 'btn-primary' : 'btn-ghost'} btn-sm" style="display:block;text-align:left;width:100%" onclick="openAdminThread('${c.id}', '${escHtml(c.subject)}')">
+          <div>${escHtml(c.subject)}</div>
+          <small style="opacity:0.75;font-weight:400">${escHtml(c.customer_name || c.customer_email)}</small>
+        </button>
+      `).join('');
+      const cur = data.find(x => x.id === activeAdminConvId);
+      if (cur) await openAdminThread(cur.id, cur.subject);
+    }
+
+    async function openAdminThread(id, subject) {
+      activeAdminConvId = id;
+      document.getElementById('admChatTitle').textContent = subject;
+      const { data: msgs } = await supabaseClient.from('support_messages').select('*').eq('conversation_id', id).order('created_at', { ascending: true });
+      const box = document.getElementById('admChatMsgs');
+      box.innerHTML = (msgs || []).map(m => `
+        <div class="bubble ${m.sender_role === 'admin' ? 'admin' : 'cust'}">
+          <div style="font-size:0.7rem;opacity:0.8;margin-bottom:2px">${m.sender_role === 'admin' ? 'You (Admin)' : escHtml(m.sender_name || 'Customer')}</div>
+          <div>${escHtml(m.body)}</div>
+        </div>
+      `).join('') || '<p style="color:var(--muted)">No messages in this thread.</p>';
+      box.scrollTop = box.scrollHeight;
+    }
+
+    document.getElementById('admReplyForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = document.getElementById('admReplyInput').value.trim();
+      if (!body || !activeAdminConvId) return;
+      const { error } = await supabaseClient.rpc('send_support_message', { p_conversation_id: activeAdminConvId, p_body: body });
+      if (error) return alert('Error: ' + error.message);
+      document.getElementById('admReplyInput').value = '';
+      await loadAdminThreads();
+    });
+
+    // --- CONTACT & SUBSCRIBERS ---
+    function renderInboxAndSubs(contacts) {
+      document.getElementById('contactInboxList').innerHTML = contacts.length
+        ? contacts.map(c => `<div style="padding:12px;border-radius:12px;background:rgba(5,11,24,0.85);border:1px solid var(--border)"><strong>${escHtml(c.subject)}</strong><div style="font-size:0.78rem;color:var(--cyan)">${escHtml(c.name)} (${escHtml(c.email)})</div><p style="font-size:0.84rem;margin-top:6px">${escHtml(c.message)}</p></div>`).join('')
+        : '<p style="color:var(--muted)">No contact form messages yet.</p>';
+
+      document.getElementById('subscribersList').innerHTML = allSubscribers.length
+        ? allSubscribers.map(s => `<div style="padding:9px 12px;border-radius:10px;background:rgba(5,11,24,0.85);border:1px solid var(--border);font-size:0.85rem">${escHtml(s.email)}</div>`).join('')
+        : '<p style="color:var(--muted)">No subscribers yet.</p>';
+    }
+
+    function copySubscribers() {
+      const emails = allSubscribers.map(s => s.email).join(', ');
+      navigator.clipboard.writeText(emails).then(() => alert('Copied ' + allSubscribers.length + ' emails!'));
+    }
+
+    // --- WALK-IN ORDER ---
+    document.getElementById('walkinForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const orderId = 'AC-' + Math.floor(100000 + Math.random() * 900000);
+      const { error } = await supabaseClient.from('orders').insert({
+        user_id: adminUser.id,
+        order_id: orderId,
+        service: document.getElementById('wiService').value,
+        amount: Number(document.getElementById('wiAmount').value) || 0,
+        payment_method: document.getElementById('wiPay').value,
+        customer_name: document.getElementById('wiName').value.trim(),
+        phone: document.getElementById('wiPhone').value.trim(),
+        requirement: document.getElementById('wiReq').value.trim(),
+        status: 'Application Submitted',
+        created_at: new Date().toISOString()
+      });
+      if (error) return alert('Error: ' + error.message);
+      closeModal('walkinModal');
+      e.target.reset();
+      await reloadAllData();
+    });
+
+    (async function initAdmin() {
+      const { data: { user } = {}, error } = await supabaseClient.auth.getUser();
+      if (error || !user || String(user.email || '').toLowerCase() !== ADMIN_EMAIL) {
+        window.location.href = '../auth/admin-login.html';
+        return;
+      }
+      adminUser = user;
+      document.getElementById('adminEmailLabel').textContent = 'Signed in as ' + user.email;
+
+      // Populate category dropdowns
+      document.getElementById('adminSrvCatFilter').innerHTML = window.AC_CATEGORIES.map(c => `<option value="${c.id === 'all' ? '' : c.id}">${c.icon} ${escHtml(c.label)}</option>`).join('');
+      document.getElementById('nsCat').innerHTML = window.AC_CATEGORIES.filter(c => c.id !== 'all').map(c => `<option value="${c.id}">${c.icon} ${escHtml(c.label)}</option>`).join('');
+      document.getElementById('wiService').innerHTML = window.AC_MASTER_SERVICES.map(s => `<option value="${escHtml(s.name)}">${escHtml(s.name)}</option>`).join('');
+
+      // Load SQL preview
+      try {
+        const res = await fetch('../supabase-ultra-setup.sql');
+        if (res.ok) document.getElementById('sqlPreviewBox').value = await res.text();
+      } catch (_) {}
+
+      await reloadAllData();
+    })();
+  </script>
+</body>
+</html>

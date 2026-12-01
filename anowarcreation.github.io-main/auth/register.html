@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Create Account | Anowar Creation</title><link rel="icon" type="image/webp" href="../assets/anowar-logo.webp"><link rel="stylesheet" href="../css/modern-ui.css"></head>
+<body style="display:grid;place-items:center;padding:20px">
+  <main class="form-panel" style="width:min(460px,100%)">
+    <a href="login.html" style="color:var(--cyan);font-size:0.86rem;font-weight:700">← Back to Login</a>
+    <h1 style="font-family:'Space Grotesk',sans-serif;font-size:1.5rem;margin:16px 0 6px">Create Account</h1>
+    <p style="color:var(--muted);font-size:0.85rem;margin-bottom:18px">Verify with a 6-digit email OTP</p>
+    <form id="regForm">
+      <div class="field"><label>Full Name</label><input id="name" required placeholder="Enter full name"></div>
+      <div class="field"><label>Email / User ID</label><input id="email" type="email" required placeholder="you@example.com"></div>
+      <div class="field"><label>Mobile Number</label><input id="phone" type="tel" required placeholder="+91XXXXXXXXXX"></div>
+      <div class="field"><label>Password</label><input id="password" type="password" minlength="6" required placeholder="Minimum 6 characters"></div>
+      <div class="field"><label>Confirm Password</label><input id="confirm" type="password" minlength="6" required placeholder="Re-enter password"></div>
+      <button id="regBtn" class="btn btn-primary" type="submit" style="width:100%">Create Account →</button>
+    </form>
+    <div id="message" class="alert"></div>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../config/supabase.js"></script>
+  <script>
+    document.getElementById('regForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('name').value.trim(), email = document.getElementById('email').value.trim().toLowerCase(), phone = document.getElementById('phone').value.trim(), password = document.getElementById('password').value, confirm = document.getElementById('confirm').value;
+      const msg = document.getElementById('message'), btn = document.getElementById('regBtn');
+      if (password !== confirm) { msg.className = 'alert show error'; msg.textContent = 'Passwords do not match.'; return; }
+      btn.disabled = true; msg.className = 'alert show info'; msg.textContent = 'Creating account...';
+      const { data, error } = await supabaseClient.auth.signUp({ email, password, options: { data: { name, mobile_number: phone } } });
+      if (error) { btn.disabled = false; msg.className = 'alert show error'; msg.textContent = error.message; return; }
+      if (data.session) {
+        await supabaseClient.from('profiles').upsert({ auth_id: data.user.id, user_id: email, name, email, mobile_number: phone, phone_verified: false, account_created: new Date().toISOString() }, { onConflict: 'auth_id' });
+        window.location.href = '../pages/dashboard.html'; return;
+      }
+      sessionStorage.setItem('pendingProfile', JSON.stringify({ auth_id: data.user?.id, user_id: email, name, email, mobile_number: phone }));
+      sessionStorage.setItem('pendingEmail', email);
+      window.location.href = 'verify-email.html?email=' + encodeURIComponent(email);
+    });
+  </script>
+</body>
+</html>

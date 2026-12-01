@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scholarship Assistance | Anowar Creation</title>
+  <link rel="icon" type="image/webp" href="../../assets/anowar-logo.webp">
+  <link rel="stylesheet" href="../../css/modern-ui.css">
+</head>
+<body>
+  <div id="liveTicker" class="ac-ticker" hidden>
+    <span class="ac-ticker-badge">📢 LIVE UPDATE</span>
+    <div class="ac-ticker-viewport"><div id="liveTickerTrack" class="ac-ticker-track"></div></div>
+  </div>
+
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="brand" href="../../pages/dashboard.html">
+        <img src="../../assets/anowar-logo.webp" alt="Anowar Creation Logo">
+        <div>
+          <div class="brand-title">ANOWAR <span>CREATION</span></div>
+          <span class="brand-sub">🎓 SCHOLARSHIP SUPPORT</span>
+        </div>
+      </a>
+      <div class="nav-actions">
+        <a class="btn btn-ghost btn-sm" href="../../pages/orders.html">📦 My Orders</a>
+        <a class="btn btn-primary btn-sm" href="../../pages/dashboard.html">← All Services</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <span class="pill">🎓 SCHOLARSHIP SUPPORT</span>
+        <h1 id="srvHeading">Scholarship Assistance</h1>
+        <p id="srvSub">SVMCM, NSP-WB & Aikyashree New or Renewal application support.</p>
+      </div>
+    </div>
+    
+    <section class="form-panel" style="max-width:740px;margin:0 auto">
+      <form id="schForm">
+        <div class="form-grid">
+          <div class="field"><label>Scholarship Scheme *</label><select id="schScheme" required><option value="SVMCM">Swami Vivekananda Merit-cum-Means (SVMCM)</option><option value="NSP-WB">National Scholarship Portal (NSP-WB)</option><option value="Aikyashree">Aikyashree Scholarship</option></select></div>
+          <div class="field"><label>Category *</label><select id="schCat" required><option value="New">New Application</option><option value="Renewal">Renewal Application</option></select></div>
+        </div>
+        <div class="form-grid">
+          <div class="field"><label>Student Full Name *</label><input id="schName" required></div>
+          <div class="field"><label>Mobile Number *</label><input id="schPhone" type="tel" required></div>
+          <div class="field"><label>Student ID / Reg No.</label><input id="schId"></div>
+          <div class="field"><label>Course &amp; Department</label><input id="schCourse"></div>
+        </div>
+        <div class="field"><label>Additional Details</label><textarea id="schNotes" rows="3"></textarea></div>
+        <button id="schBtn" class="btn btn-primary" type="submit" style="width:100%">Submit Scholarship Request →</button>
+      </form>
+      <div id="schMsg" class="alert"></div>
+    </section>
+    
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>© <span data-year></span> Anowar Creation</span>
+      <a href="../../pages/support.html" style="color:var(--cyan)">Need help? Message Admin →</a>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../../config/supabase.js"></script>
+  <script src="../../js/portal-core.js"></script>
+  <script src="../../js/services-catalog.js"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => loadLiveTickerAndNotice(false));</script>
+  
+  <script>
+    (async () => { const u = await requireAuth('../../auth/login.html'); if (!u) return; document.getElementById('schName').value = u.user_metadata?.name || ''; document.getElementById('schPhone').value = u.user_metadata?.mobile_number || ''; })();
+    document.getElementById('schForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const scheme = document.getElementById('schScheme').value, cat = document.getElementById('schCat').value, name = document.getElementById('schName').value.trim(), phone = document.getElementById('schPhone').value.trim(), sid = document.getElementById('schId').value.trim(), course = document.getElementById('schCourse').value.trim(), notes = document.getElementById('schNotes').value.trim();
+      const msg = document.getElementById('schMsg'), btn = document.getElementById('schBtn');
+      btn.disabled = true; msg.className = 'alert show info'; msg.textContent = 'Submitting...';
+      try {
+        const parts = []; if (sid) parts.push('ID: ' + sid); if (course) parts.push('Course: ' + course); if (notes) parts.push('Notes: ' + notes);
+        const orderId = await submitServiceOrder({ service: `Scholarship - ${scheme} - ${cat}`, customerName: name, phone, requirement: parts.join(' | ') || `${scheme} (${cat})` });
+        msg.className = 'alert show success'; msg.innerHTML = `<strong>Submitted!</strong> Appointment No: <b>${orderId}</b>. <a href="../../pages/orders.html" style="text-decoration:underline;font-weight:700">Track Order →</a>`;
+        e.target.reset();
+      } catch (err) { msg.className = 'alert show error'; msg.textContent = err.message; } finally { btn.disabled = false; }
+    });
+  </script>
+    
+</body>
+</html>
