@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Service Rates | Anowar Creation</title><link rel="icon" type="image/webp" href="../assets/anowar-logo.webp"><link rel="stylesheet" href="../css/modern-ui.css"></head>
+<body>
+  <header class="navbar"><div class="container nav-inner"><a class="brand" href="dashboard.html"><img src="../assets/anowar-logo.webp" alt="Logo"><div><div class="brand-title">ANOWAR <span>CREATION</span></div><span class="brand-sub">Service Rates</span></div></a><a class="btn btn-primary btn-sm" href="dashboard.html">← All Services</a></div></header>
+  <main class="container">
+    <div class="page-header"><div><span class="pill">💰 TRANSPARENT PRICING</span><h1>Service Rates</h1><p>Live rates configured from the Admin Portal.</p></div></div>
+    <div id="ratesGrid" class="grid-4"></div>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../config/supabase.js"></script>
+  <script src="../js/portal-core.js"></script>
+  <script src="../js/services-catalog.js"></script>
+  <script>
+    (async function () {
+      const u = await requireAuth('../auth/login.html'); if (!u) return;
+      const list = await getMergedServices();
+      document.getElementById('ratesGrid').innerHTML = list.map(s => {
+        const p = s.service_key === 'pdf-print' ? `B&W ₹${s.price_details?.bw_price ?? 5}/pg • Colour ₹${s.price_details?.color_price ?? 10}/pg` : (Number(s.price) > 0 ? `₹${s.price} / ${s.price_unit}` : 'Confirmed on review');
+        return `<div class="neon-tile accent-${escHtml(s.accent || 'cyan')}"><div class="neon-tile-icon">${escHtml(s.icon)}</div><div class="neon-tile-title">${escHtml(s.name)}</div><span class="neon-tile-price">${escHtml(p)}</span></div>`;
+      }).join('');
+    })();
+  </script>
+</body>
+</html>

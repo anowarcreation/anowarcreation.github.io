@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Member Portal | Anowar Creation</title>
+  <link rel="icon" type="image/webp" href="../assets/anowar-logo.webp">
+  <link rel="stylesheet" href="../css/modern-ui.css">
+  <style>
+    .portal-shell { display: flex; min-height: 100vh; }
+    .portal-sidebar {
+      width: 258px; flex-shrink: 0;
+      background: rgba(6, 12, 26, 0.96);
+      border-right: 1px solid var(--border);
+      padding: 18px 14px;
+      display: flex; flex-direction: column; gap: 6px;
+      position: sticky; top: 0; height: 100vh; overflow-y: auto; z-index: 60;
+    }
+    .side-user-card {
+      padding: 14px; border-radius: 16px;
+      background: linear-gradient(145deg, rgba(14, 116, 144, 0.2), rgba(79, 70, 229, 0.2));
+      border: 1px solid rgba(0, 229, 255, 0.3);
+      text-align: center; margin-bottom: 10px;
+    }
+    .side-user-id { font-family: 'Space Grotesk', sans-serif; font-weight: 800; color: var(--cyan); font-size: 0.95rem; }
+    .side-badge {
+      display: inline-block; margin-top: 5px; padding: 3px 10px; border-radius: 999px;
+      background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.6px;
+    }
+    .side-group-label {
+      font-size: 0.7rem; font-weight: 800; letter-spacing: 1px;
+      color: var(--muted); text-transform: uppercase; padding: 10px 10px 4px;
+    }
+    .side-link {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px; border-radius: 11px;
+      font-size: 0.84rem; font-weight: 600; color: #cbd5e1;
+      border: 1px solid transparent; transition: 0.16s;
+    }
+    .side-link:hover, .side-link.active {
+      background: rgba(0, 229, 255, 0.12);
+      border-color: rgba(0, 229, 255, 0.32);
+      color: #fff;
+    }
+    .portal-main { flex: 1; min-width: 0; padding: 0 22px 48px; }
+    .top-utility-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px; padding: 14px 0;
+      border-bottom: 1px solid var(--border); margin-bottom: 16px;
+    }
+    .util-chip {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 7px 13px; border-radius: 11px;
+      background: var(--surface); border: 1px solid var(--border);
+      font-size: 0.82rem; font-weight: 700; color: #e2e8f0;
+    }
+    .cat-strip {
+      display: flex; gap: 8px; flex-wrap: wrap;
+      padding: 12px; border-radius: 16px;
+      background: var(--surface); border: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .cat-pill {
+      padding: 8px 13px; border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      color: var(--muted); font-size: 0.81rem; font-weight: 700;
+      transition: 0.16s;
+    }
+    .cat-pill:hover { color: #fff; border-color: var(--cyan); }
+    .cat-pill.active {
+      background: linear-gradient(135deg, #0284c7, #6366f1);
+      border-color: transparent; color: #fff;
+      box-shadow: 0 4px 16px rgba(2, 132, 199, 0.35);
+    }
+    .stats-mini { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .stat-mini {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .stat-mini span { font-size: 0.78rem; color: var(--muted); font-weight: 700; }
+    .stat-mini strong { font-family: 'Space Grotesk', sans-serif; font-size: 1.35rem; color: var(--cyan); }
+
+    @media (max-width: 960px) {
+      .portal-shell { display: block; }
+      .portal-sidebar {
+        position: fixed; left: -280px; top: 0; bottom: 0; width: 265px;
+        transition: left 0.25s ease; box-shadow: 20px 0 60px rgba(0,0,0,0.8);
+      }
+      .portal-sidebar.open { left: 0; }
+      .portal-main { padding: 0 14px 40px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Live Running Marquee Ticker -->
+  <div id="liveTicker" class="ac-ticker" hidden>
+    <span class="ac-ticker-badge">📢 LIVE UPDATE</span>
+    <div class="ac-ticker-viewport"><div id="liveTickerTrack" class="ac-ticker-track"></div></div>
+  </div>
+
+  <div class="portal-shell">
+    <!-- Left Sidebar (Categorized History + Account Controls) -->
+    <aside id="portalSidebar" class="portal-sidebar">
+      <a class="brand" href="../index.html" style="margin-bottom:10px">
+        <img src="../assets/anowar-logo.webp" alt="Logo" style="width:40px;height:40px">
+        <div>
+          <div class="brand-title" style="font-size:1.05rem">ANOWAR <span>CREATION</span></div>
+          <span class="brand-sub">Digital Service Portal</span>
+        </div>
+      </a>
+
+      <div class="side-user-card">
+        <div id="sideUserName" class="side-user-id">Member</div>
+        <div id="sideUserPhone" style="font-size:0.75rem;color:var(--muted);margin-top:2px"></div>
+        <span class="side-badge">✦ VERIFIED MEMBER</span>
+      </div>
+
+      <div class="side-group-label">Portal Menu</div>
+      <a class="side-link active" href="dashboard.html">🏠 All Services (34+)</a>
+      <a class="side-link" href="orders.html">📦 All Order History</a>
+      <a class="side-link" href="rates.html">💰 Service Rates</a>
+      <a class="side-link" href="support.html">💬 Support Chat</a>
+      <a class="side-link" href="https://anowarcreation.github.io/anowarcreation-online-exam/exam/" target="_blank" rel="noopener">🎓 Online Exam ↗</a>
+
+      <div class="side-group-label">Order History by Category</div>
+      <a class="side-link" href="orders.html?cat=voter">🗳️ Voter History</a>
+      <a class="side-link" href="orders.html?cat=pan">🪪 PAN History</a>
+      <a class="side-link" href="orders.html?cat=aadhaar">🆔 Aadhaar &amp; PVC History</a>
+      <a class="side-link" href="orders.html?cat=rto">🚗 RTO / DL / RC History</a>
+      <a class="side-link" href="orders.html?cat=student">🎓 Student &amp; Print History</a>
+      <a class="side-link" href="orders.html?cat=health">🏥 Health &amp; Agri History</a>
+      <a class="side-link" href="orders.html?cat=utility">🏦 Banking &amp; Utility History</a>
+
+      <div class="side-group-label">Account</div>
+      <button type="button" class="side-link" style="background:none;width:100%;text-align:left" onclick="openProfileModal()">✏️ Edit Profile</button>
+      <button type="button" class="side-link" style="background:none;width:100%;text-align:left" onclick="openModal('pwdModal')">🔑 Change Password</button>
+      <button type="button" class="side-link" style="background:rgba(239,68,68,0.12);border-color:rgba(239,68,68,0.3);color:#fca5a5;width:100%;text-align:left;margin-top:6px" onclick="logoutMember()">🚪 Logout</button>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="portal-main">
+      <!-- Top Utility Bar -->
+      <div class="top-utility-bar">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('portalSidebar').classList.toggle('open')">☰ Menu</button>
+          <span class="util-chip" id="liveClock">🕒 --:--:--</span>
+          <span class="util-chip">📞 Helpline: <strong style="color:var(--cyan)">anowarali0499@gmail.com</strong></span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <button type="button" data-notice-trigger class="btn btn-notice btn-sm" style="display:none" onclick="openNoticePopup()">📢 Active Notice</button>
+          <a class="btn btn-ghost btn-sm" href="orders.html">📦 My Orders (<span id="topOrderBadge">0</span>)</a>
+          <a class="btn btn-primary btn-sm" href="support.html">💬 Message Admin</a>
+        </div>
+      </div>
+
+      <div id="forcedPwdBanner" class="alert error" style="margin-bottom:16px">
+        <strong>Security Action Required:</strong> You signed in with a temporary password. Please <button type="button" onclick="openModal('pwdModal')" style="background:none;border:0;color:#fff;text-decoration:underline;font-weight:800">set a new password now</button> to unlock services.
+      </div>
+
+      <!-- Compact Live KPI Row -->
+      <div class="stats-mini">
+        <div class="stat-mini"><span>Total Requests</span><strong id="statTotal">0</strong></div>
+        <div class="stat-mini"><span>In Progress</span><strong id="statActive" style="color:#fcd34d">0</strong></div>
+        <div class="stat-mini"><span>Completed</span><strong id="statDone" style="color:#6ee7b7">0</strong></div>
+        <div class="stat-mini"><span>Total Amount</span><strong id="statSpent" style="color:#c084fc">₹0</strong></div>
+      </div>
+
+      <!-- Category Tabs + Search -->
+      <div class="cat-strip" id="catStrip"></div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px">
+        <h2 id="sectionHeading" style="font-family:'Space Grotesk',sans-serif;font-size:1.25rem">⚡ All Available Services</h2>
+        <input id="serviceSearch" oninput="renderServices()" placeholder="Search 34+ services (Voter, PAN, PVC, DL, Print...)" style="padding:10px 14px;border-radius:11px;border:1px solid var(--border);background:var(--surface);color:var(--text);min-width:270px">
+      </div>
+
+      <!-- 4-Column Neon Service Cards Grid -->
+      <section id="servicesGrid" class="grid-4"></section>
+    </main>
+  </div>
+
+  <!-- Notice Popup -->
+  <div id="noticeModal" class="modal-backdrop" onclick="if(event.target===this)dismissNoticePopup()">
+    <div class="notice-popup-card">
+      <button class="modal-close" type="button" onclick="dismissNoticePopup()" style="background:#f1f5f9;color:#0f172a;border-color:#cbd5e1;font-weight:900">✕</button>
+      <div style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#fee2e2;color:#dc2626;font-size:0.74rem;font-weight:800;letter-spacing:1px;margin-bottom:8px">📢 IMPORTANT NOTICE</div>
+      <h2 id="noticeTitle" style="font-size:1.55rem;margin-bottom:12px;color:#0f172a"></h2>
+      <div id="noticeBody" style="font-size:0.98rem;line-height:1.75;color:#1e293b"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding-top:12px;border-top:1px solid #e2e8f0">
+        <span id="noticeDate" style="font-size:0.78rem;color:#64748b"></span>
+        <button type="button" onclick="dismissNoticePopup()" style="background:#0f172a;color:#fff;border:0;border-radius:10px;padding:8px 16px;font-weight:700">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Profile Modal -->
+  <div id="profileModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('profileModal')">
+    <div class="modal-card" style="width:min(450px,100%)">
+      <button class="modal-close" type="button" onclick="closeModal('profileModal')">✕</button>
+      <h2 style="font-size:1.4rem;margin-bottom:12px">✏️ Edit Profile</h2>
+      <form id="profileForm">
+        <div class="field"><label>Full Name</label><input id="profName" required></div>
+        <div class="field"><label>Mobile Number</label><input id="profPhone" type="tel" required></div>
+        <div class="field"><label>Email</label><input id="profEmail" readonly style="opacity:0.7"></div>
+        <button class="btn btn-primary" type="submit" style="width:100%">Save Profile →</button>
+      </form>
+      <div id="profMsg" class="alert"></div>
+    </div>
+  </div>
+
+  <!-- Change Password Modal -->
+  <div id="pwdModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('pwdModal')">
+    <div class="modal-card" style="width:min(440px,100%)">
+      <button class="modal-close" type="button" onclick="closeModal('pwdModal')">✕</button>
+      <h2 style="font-size:1.4rem;margin-bottom:12px">🔑 Change Password</h2>
+      <form id="pwdForm">
+        <div class="field"><label>New Password</label><input id="newPwd" type="password" minlength="8" required placeholder="At least 8 characters"></div>
+        <div class="field"><label>Confirm Password</label><input id="confirmPwd" type="password" minlength="8" required placeholder="Re-enter password"></div>
+        <button class="btn btn-primary" type="submit" style="width:100%">Update Password →</button>
+      </form>
+      <div id="pwdMsg" class="alert"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../config/supabase.js"></script>
+  <script src="../js/portal-core.js"></script>
+  <script src="../js/services-catalog.js"></script>
+  <script>
+    let currentUser = null;
+    let activeCat = 'all';
+    let lockedByTempPwd = false;
+    let allServices = [];
+
+    setInterval(() => {
+      const el = document.getElementById('liveClock');
+      if (el) el.textContent = '🕒 ' + new Date().toLocaleTimeString('en-IN');
+    }, 1000);
+
+    function setCat(cat, label, btn) {
+      activeCat = cat;
+      document.querySelectorAll('.cat-pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('sectionHeading').textContent = label;
+      renderServices();
+    }
+
+    function renderServices() {
+      const grid = document.getElementById('servicesGrid');
+      if (lockedByTempPwd) {
+        grid.innerHTML = '<div class="card"><h3>Services Locked</h3><p>Please update your temporary password first using the button above.</p></div>';
+        return;
+      }
+      const q = (document.getElementById('serviceSearch').value || '').toLowerCase().trim();
+      const filtered = allServices.filter(s => {
+        const matchCat = activeCat === 'all' || s.category === activeCat;
+        const matchQ = !q || (s.name + ' ' + s.subtitle + ' ' + s.description).toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      grid.innerHTML = filtered.map(s => {
+        const closed = !s.is_active;
+        const priceBadge = s.service_key === 'pdf-print'
+          ? `B&W ₹${s.price_details?.bw_price ?? 5}/pg • Colour ₹${s.price_details?.color_price ?? 10}/pg`
+          : (Number(s.price) > 0 ? `₹${s.price} / ${s.price_unit || 'service'}` : '');
+        const href = s.dedicated_url || ('../services/request/index.html?key=' + encodeURIComponent(s.service_key));
+
+        if (closed) {
+          return `
+            <div class="neon-tile is-closed accent-${escHtml(s.accent || 'cyan')}">
+              <div class="closed-stamp">🔒 Closed</div>
+              <div class="neon-tile-icon">${escHtml(s.icon)}</div>
+              <div class="neon-tile-title">${escHtml(s.name)}</div>
+              <div class="neon-tile-sub">${escHtml(s.subtitle || '')}</div>
+            </div>
+          `;
+        }
+        return `
+          <a class="neon-tile accent-${escHtml(s.accent || 'cyan')}" href="${href}">
+            <div class="neon-tile-icon">${escHtml(s.icon)}</div>
+            <div class="neon-tile-title">${escHtml(s.name)}</div>
+            <div class="neon-tile-sub">${escHtml(s.subtitle || '')}</div>
+            ${priceBadge ? `<span class="neon-tile-price">${escHtml(priceBadge)}</span>` : ''}
+          </a>
+        `;
+      }).join('');
+    }
+
+    function openProfileModal() {
+      document.getElementById('profName').value = currentUser?.user_metadata?.name || '';
+      document.getElementById('profPhone').value = currentUser?.user_metadata?.mobile_number || '';
+      document.getElementById('profEmail').value = currentUser?.email || '';
+      document.getElementById('profMsg').className = 'alert';
+      openModal('profileModal');
+    }
+
+    document.getElementById('profileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('profName').value.trim();
+      const phone = document.getElementById('profPhone').value.trim();
+      const msg = document.getElementById('profMsg');
+      msg.className = 'alert show info'; msg.textContent = 'Saving...';
+      await supabaseClient.auth.updateUser({ data: { name, mobile_number: phone } });
+      await supabaseClient.from('profiles').upsert({ auth_id: currentUser.id, user_id: currentUser.email, name, email: currentUser.email, mobile_number: phone }, { onConflict: 'auth_id' });
+      document.getElementById('sideUserName').textContent = name;
+      document.getElementById('sideUserPhone').textContent = phone;
+      msg.className = 'alert show success'; msg.textContent = 'Profile updated!';
+      setTimeout(() => closeModal('profileModal'), 700);
+    });
+
+    document.getElementById('pwdForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const a = document.getElementById('newPwd').value, b = document.getElementById('confirmPwd').value;
+      const msg = document.getElementById('pwdMsg');
+      if (a !== b) { msg.className = 'alert show error'; msg.textContent = 'Passwords do not match.'; return; }
+      const { error } = await supabaseClient.auth.updateUser({ password: a, data: { must_change_password: false, temporary_password_issued_at: null } });
+      if (error) { msg.className = 'alert show error'; msg.textContent = error.message; return; }
+      lockedByTempPwd = false; document.getElementById('forcedPwdBanner').classList.remove('show');
+      renderServices(); msg.className = 'alert show success'; msg.textContent = 'Password updated!';
+      setTimeout(() => closeModal('pwdModal'), 700);
+    });
+
+    async function logoutMember() { await supabaseClient.auth.signOut(); window.location.href = '../index.html'; }
+
+    (async function init() {
+      currentUser = await requireAuth('../auth/login.html');
+      if (!currentUser) return;
+      const name = currentUser.user_metadata?.name || currentUser.email.split('@')[0];
+      const phone = currentUser.user_metadata?.mobile_number || currentUser.email;
+      document.getElementById('sideUserName').textContent = name;
+      document.getElementById('sideUserPhone').textContent = phone;
+
+      if (currentUser.user_metadata?.must_change_password) {
+        lockedByTempPwd = true;
+        document.getElementById('forcedPwdBanner').classList.add('show');
+      }
+
+      await loadLiveTickerAndNotice(true);
+      allServices = await getMergedServices();
+
+      const catStrip = document.getElementById('catStrip');
+      catStrip.innerHTML = window.AC_CATEGORIES.map((c, idx) =>
+        `<button type="button" class="cat-pill ${idx === 0 ? 'active' : ''}" onclick="setCat('${c.id}', '${c.icon} ${escHtml(c.label)}', this)">${c.icon} ${escHtml(c.label)}</button>`
+      ).join('');
+
+      renderServices();
+
+      const { data: orders } = await supabaseClient.from('orders').select('status, amount').eq('user_id', currentUser.id);
+      if (orders) {
+        document.getElementById('statTotal').textContent = orders.length;
+        document.getElementById('topOrderBadge').textContent = orders.length;
+        const done = orders.filter(o => String(o.status || '').toLowerCase().includes('complete')).length;
+        const spent = orders.reduce((s, o) => s + (Number(o.amount) || 0), 0);
+        document.getElementById('statDone').textContent = done;
+        document.getElementById('statActive').textContent = Math.max(0, orders.length - done);
+        document.getElementById('statSpent').textContent = '₹' + spent.toLocaleString('en-IN');
+      }
+    })();
+  </script>
+</body>
+</html>

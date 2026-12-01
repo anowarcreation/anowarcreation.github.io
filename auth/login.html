@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Member Login | Anowar Creation</title>
+  <link rel="icon" type="image/webp" href="../assets/anowar-logo.webp">
+  <link rel="stylesheet" href="../css/modern-ui.css">
+</head>
+<body style="display:grid;place-items:center;padding:20px">
+  <main class="form-panel" style="width:min(450px,100%);border-color:rgba(0,229,255,0.38)">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <a href="../index.html" style="color:var(--cyan);font-size:0.86rem;font-weight:700">← Back to Home</a>
+      <a href="admin-login.html" style="color:var(--muted);font-size:0.8rem">🔐 Admin</a>
+    </div>
+    <div style="display:flex;align-items:center;gap:14px;margin:20px 0 22px">
+      <img src="../assets/anowar-logo.webp" alt="Logo" style="width:52px;height:52px;border-radius:50%;border:2px solid var(--cyan)">
+      <div>
+        <h1 style="font-family:'Space Grotesk',sans-serif;font-size:1.55rem;line-height:1.15">Member Login</h1>
+        <p style="color:var(--muted);font-size:0.86rem">Access all 34+ digital &amp; student services</p>
+      </div>
+    </div>
+    <form id="loginForm">
+      <div class="field"><label>Email Address</label><input id="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>
+      <div class="field"><label>Password</label><div style="display:flex;gap:8px"><input id="password" type="password" autocomplete="current-password" required placeholder="Enter password"><button type="button" class="btn btn-ghost btn-sm" onclick="const i=document.getElementById('password');i.type=i.type==='password'?'text':'password'">SHOW</button></div></div>
+      <button id="loginBtn" class="btn btn-primary" type="submit" style="width:100%;margin-top:6px">Login to Service Portal →</button>
+    </form>
+    <button type="button" class="btn btn-ghost" style="width:100%;margin-top:10px" onclick="googleSignIn()"><strong style="color:var(--cyan)">G</strong> Continue with Google</button>
+    <div id="msg" class="alert"></div>
+    <div style="display:flex;justify-content:space-between;margin-top:20px;font-size:0.86rem;color:var(--muted)">
+      <a href="register.html" style="color:var(--cyan);font-weight:700">Create New Account</a>
+      <a href="reset-password.html">Forgot Password?</a>
+    </div>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../config/supabase.js"></script>
+  <script>
+    const redirectParam = new URLSearchParams(window.location.search).get('redirect');
+    const nextUrl = redirectParam || '../pages/dashboard.html';
+    async function googleSignIn() {
+      const msg = document.getElementById('msg'); msg.className = 'alert show info'; msg.textContent = 'Redirecting to Google...';
+      const { error } = await supabaseClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: new URL(nextUrl, window.location.href).href } });
+      if (error) { msg.className = 'alert show error'; msg.textContent = error.message; }
+    }
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email').value.trim().toLowerCase();
+      const password = document.getElementById('password').value;
+      const msg = document.getElementById('msg'), btn = document.getElementById('loginBtn');
+      btn.disabled = true; msg.className = 'alert show info'; msg.textContent = 'Signing in...';
+      const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) { btn.disabled = false; msg.className = 'alert show error'; msg.textContent = error.message; return; }
+      msg.className = 'alert show success'; msg.textContent = 'Login successful!';
+      setTimeout(() => { window.location.href = nextUrl; }, 450);
+    });
+    (async () => { const { data } = await supabaseClient.auth.getSession(); if (data?.session?.user) window.location.href = nextUrl; })();
+  </script>
+</body>
+</html>
