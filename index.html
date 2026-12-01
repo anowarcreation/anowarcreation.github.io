@@ -55,15 +55,24 @@
           <a class="btn btn-exam" href="https://anowarcreation.github.io/anowarcreation-online-exam/exam/" target="_blank" rel="noopener">🎓 Online Exam Portal ↗</a>
           <button type="button" class="btn btn-about" onclick="openModal('aboutModal')">✦ About Anowar Creation</button>
         </div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px">
+          <div style="padding:11px 13px;border-radius:13px;background:var(--surface);border:1px solid var(--border)">
+            <strong style="display:block;font-family:'Space Grotesk',sans-serif;font-size:1.25rem;color:var(--cyan)">34+</strong>
+            <span style="font-size:0.78rem;color:var(--muted)">Digital Services</span>
+          </div>
+          <div style="padding:11px 13px;border-radius:13px;background:var(--surface);border:1px solid var(--border)">
+            <strong style="display:block;font-family:'Space Grotesk',sans-serif;font-size:1.25rem;color:#6ee7b7">Live PDF</strong>
+            <span style="font-size:0.78rem;color:var(--muted)">Direct Downloads</span>
+          </div>
+          <div style="padding:11px 13px;border-radius:13px;background:var(--surface);border:1px solid var(--border)">
+            <strong style="display:block;font-family:'Space Grotesk',sans-serif;font-size:1.25rem;color:#c084fc">24×7</strong>
+            <span style="font-size:0.78rem;color:var(--muted)">Order Tracking</span>
+          </div>
+        </div>
       </div>
 
       <div id="homeBannerStage" class="hero-stage">
-        <img class="banner-img" src="assets/anowar-portfolio-hero.webp" alt="Anowar Creation Digital Portal">
-        <div class="banner-overlay">
-          <span class="pill" style="margin-bottom:8px">✦ ANOWAR CREATION HUB</span>
-          <h3>Everything Organized in One Place</h3>
-          <p>Dedicated pages for every service, live status tracking &amp; instant PDF downloads.</p>
-        </div>
+        <img class="banner-img" src="assets/anowar-portfolio-hero.webp" alt="Anowar Ali Mondal — Anowar Creation Digital Portal">
       </div>
     </section>
 
@@ -83,7 +92,34 @@
       <div id="homeServiceGrid" class="grid-4"></div>
     </section>
 
+    <section style="margin-top:46px">
+      <div style="margin-bottom:16px">
+        <span class="pill">HOW IT WORKS</span>
+        <h2 style="font-family:'Space Grotesk',sans-serif;font-size:1.75rem;margin-top:8px">Simple 4-Step Process</h2>
+      </div>
+      <div class="grid-4">
+        <div class="card"><span class="pill">STEP 01</span><h3 style="margin-top:12px">Pick Your Service</h3><p>Choose from 34+ citizen ID, student utility, or PDF print services.</p></div>
+        <div class="card"><span class="pill">STEP 02</span><h3 style="margin-top:12px">Sign In Once</h3><p>Log in with Email or Google so every application stays linked to your account.</p></div>
+        <div class="card"><span class="pill">STEP 03</span><h3 style="margin-top:12px">Submit &amp; Get ID</h3><p>Fill out the clean service form and receive an instant Appointment ID.</p></div>
+        <div class="card"><span class="pill">STEP 04</span><h3 style="margin-top:12px">Track &amp; Download</h3><p>Follow live status updates, read Admin notes &amp; download completed PDFs.</p></div>
+      </div>
+    </section>
+
     <footer class="site-footer">
+      <div class="footer-inner" style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--border)">
+        <div style="display:flex;align-items:center;gap:10px">
+          <img src="assets/anowar-logo.webp" alt="Logo" style="width:36px;height:36px;border-radius:50%;border:1px solid var(--cyan)">
+          <strong style="font-family:'Space Grotesk',sans-serif;color:#fff">ANOWAR CREATION</strong>
+        </div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:0.84rem">
+          <a href="index.html">Home</a>
+          <a href="services.html">All Services</a>
+          <a href="https://anowarcreation.github.io/anowarcreation-online-exam/exam/" target="_blank" rel="noopener">Online Exam</a>
+          <a href="contact.html">Contact</a>
+          <a href="auth/login.html">Member Login</a>
+          <a href="auth/admin-login.html">Admin Portal</a>
+        </div>
+      </div>
       <div class="footer-inner">
         <span>© <span data-year></span> Anowar Creation. All rights reserved.</span>
         <span>Built &amp; Managed by Anowar Ali Mondal</span>
@@ -288,10 +324,13 @@
           const btnHtml = (b.button_text && b.button_url)
             ? `<a class="btn btn-primary btn-sm" href="${escHtml(b.button_url)}" target="_blank" rel="noopener">${escHtml(b.button_text)} →</a>`
             : '';
-          const dotsHtml = banners.length > 1
-            ? `<div class="banner-dots">${banners.map((_, k) => `<button type="button" class="${k === idx ? 'active' : ''}" onclick="window._setHeroSlide(${k})" aria-label="Slide ${k + 1}"></button>`).join('')}</div>`
+          const navHtml = banners.length > 1
+            ? `<button type="button" class="banner-arrow prev" onclick="window._setHeroSlide(${idx - 1})" aria-label="Previous">‹</button>
+               <button type="button" class="banner-arrow next" onclick="window._setHeroSlide(${idx + 1})" aria-label="Next">›</button>
+               <div class="banner-dots">${banners.map((_, k) => `<button type="button" class="${k === idx ? 'active' : ''}" onclick="window._setHeroSlide(${k})" aria-label="Slide ${k + 1}"></button>`).join('')}</div>`
             : '';
-          stage.innerHTML = `${dotsHtml}<img class="banner-img" src="${escHtml(b.image_url)}" alt="${escHtml(b.title || 'Banner')}">${(b.title || b.description || btnHtml) ? `<div class="banner-overlay">${b.title ? `<h3>${escHtml(b.title)}</h3>` : ''}${b.description ? `<p>${escHtml(b.description)}</p>` : ''}${btnHtml}</div>` : ''}`;
+          const hasCaption = Boolean((b.title && b.title.trim()) || (b.description && b.description.trim()) || btnHtml);
+          stage.innerHTML = `${navHtml}<img class="banner-img" src="${escHtml(b.image_url)}" alt="${escHtml(b.title || 'Featured Banner')}">${hasCaption ? `<div class="banner-overlay">${b.title ? `<h3>${escHtml(b.title)}</h3>` : ''}${b.description ? `<p>${escHtml(b.description)}</p>` : ''}${btnHtml}</div>` : ''}`;
         }
         window._setHeroSlide = renderSlide;
         renderSlide(0);

@@ -226,22 +226,60 @@ button { cursor: pointer; }
 .hero-cta { display: flex; gap: 11px; flex-wrap: wrap; margin-bottom: 22px; }
 
 .hero-stage {
-  position: relative; border-radius: 26px;
-  border: 1px solid rgba(0, 229, 255, 0.35);
-  background: linear-gradient(145deg, rgba(11, 24, 52, 0.92), rgba(18, 13, 46, 0.92));
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
-  overflow: hidden; min-height: 400px; display: flex; flex-direction: column; justify-content: center;
+  position: relative;
+  width: 100%;
+  max-width: 530px;
+  aspect-ratio: 1 / 1;
+  justify-self: center;
+  border-radius: 26px;
+  border: 1px solid rgba(0, 229, 255, 0.42);
+  background: radial-gradient(circle at 50% 35%, rgba(14, 116, 144, 0.22), #030b1b 75%);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65), 0 0 36px rgba(0, 229, 255, 0.14);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
-.hero-stage img.banner-img { width: 100%; height: 400px; object-fit: cover; display: block; }
+.hero-stage img.banner-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
 .banner-overlay {
-  position: absolute; inset: auto 0 0 0; padding: 48px 22px 22px;
-  background: linear-gradient(180deg, transparent, rgba(3, 7, 18, 0.95) 55%);
+  position: absolute;
+  inset: auto 14px 14px 14px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: rgba(4, 12, 28, 0.88);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(0, 229, 255, 0.32);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
 }
-.banner-overlay h3 { font-size: 1.28rem; margin-bottom: 4px; color: #fff; }
-.banner-overlay p { font-size: 0.88rem; color: #cbd5e1; margin-bottom: 10px; }
+.banner-overlay h3 { font-size: 1.12rem; margin-bottom: 3px; color: #fff; }
+.banner-overlay p { font-size: 0.84rem; color: #cbd5e1; margin-bottom: 8px; }
 .banner-dots { position: absolute; top: 14px; right: 14px; display: flex; gap: 6px; z-index: 4; }
-.banner-dots button { width: 9px; height: 9px; border-radius: 99px; border: 0; background: rgba(255, 255, 255, 0.38); }
+.banner-dots button { width: 9px; height: 9px; border-radius: 99px; border: 0; background: rgba(255, 255, 255, 0.42); transition: 0.2s; }
 .banner-dots button.active { width: 24px; background: var(--cyan); }
+.banner-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 229, 255, 0.4);
+  background: rgba(3, 10, 24, 0.78);
+  color: #fff;
+  font-size: 1.15rem;
+  display: grid;
+  place-items: center;
+  transition: 0.18s;
+}
+.banner-arrow:hover { background: var(--cyan); color: #030712; }
+.banner-arrow.prev { left: 12px; }
+.banner-arrow.next { right: 12px; }
 
 /* Grids & Neon Service Tile Cards (Inspired by Reference Screenshot) */
 .grid-4 { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 16px; margin: 20px 0; }
@@ -432,8 +470,7 @@ button { cursor: pointer; }
 
 @media (max-width: 920px) {
   .hero-split { grid-template-columns: 1fr; padding-top: 28px; }
-  .hero-stage { min-height: 310px; }
-  .hero-stage img.banner-img { height: 310px; }
+  .hero-stage { max-width: 440px; }
   .mobile-toggle { display: flex; }
   .nav-links {
     display: none; width: 100%; flex-direction: column; align-items: flex-start;

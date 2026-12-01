@@ -118,7 +118,7 @@
 
       <div class="adm-group">Content &amp; Marketing</div>
       <button type="button" class="adm-nav-btn" onclick="showTab('tabNotices', this)"><span>📢 Pop-Up Notice &amp; Ticker</span></button>
-      <button type="button" class="adm-nav-btn" onclick="showTab('tabBanners', this)"><span>🖼️ Home Hero Banners</span></button>
+      <button type="button" class="adm-nav-btn" onclick="showTab('tabNotices', this);setTimeout(()=>document.getElementById('heroBannerStudioCard')?.scrollIntoView({behavior:'smooth'}),80)"><span>🖼️ Home Hero Image / Banners</span></button>
 
       <div class="adm-group">CRM &amp; Messages</div>
       <button type="button" class="adm-nav-btn" onclick="showTab('tabCustomers', this)"><span>👥 Customers &amp; Passwords</span><span id="badgeCustomers" class="adm-badge-cnt">0</span></button>
@@ -244,14 +244,14 @@
         <div id="adminServicesGrid" class="grid-3"></div>
       </section>
 
-      <!-- TAB 4: POP-UP NOTICE + IMAGE & RUNNING TEXT STUDIO -->
+      <!-- TAB 4: POP-UP NOTICE, RUNNING TEXT & HOME HERO FEATURED IMAGE STUDIO -->
       <section id="tabNotices" class="adm-section">
-        <div class="grid-2">
-          <!-- Pop-Up Notice + Image Studio -->
+        <div class="grid-2" style="margin-top:0">
+          <!-- 1. Pop-Up Notice + Image Studio -->
           <div class="form-panel">
             <span class="pill" style="margin-bottom:8px">📢 POP-UP NOTICE + IMAGE STUDIO</span>
-            <h2 style="font-size:1.3rem;margin-bottom:6px">Publish Center Pop-Up Notice</h2>
-            <p style="color:var(--muted);font-size:0.84rem;margin-bottom:14px">Appears as a centered pop-up modal on the Home Page &amp; Member Portal, and emails active subscribers.</p>
+            <h2 style="font-size:1.28rem;margin-bottom:6px">Center Pop-Up Notice</h2>
+            <p style="color:var(--muted);font-size:0.83rem;margin-bottom:14px">Opens as a centered pop-up on the Home Page &amp; Member Portal and emails active subscribers.</p>
 
             <div class="field"><label>Notice Title *</label><input id="admNoticeTitle" placeholder="e.g. Important Holiday / Service Update"></div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
@@ -272,16 +272,16 @@
             <div id="admNoticeStatus" class="alert"></div>
           </div>
 
-          <!-- Running / Scrolling Text Controller -->
+          <!-- 2. Running / Scrolling Text Controller -->
           <div class="form-panel">
             <span class="pill" style="margin-bottom:8px">📣 RUNNING MARQUEE TICKER</span>
-            <h2 style="font-size:1.3rem;margin-bottom:6px">Home Page Running / Scrolling Text</h2>
-            <p style="color:var(--muted);font-size:0.84rem;margin-bottom:14px">Text saved here scrolls continuously across the top of the Home Page and Customer Portal.</p>
+            <h2 style="font-size:1.28rem;margin-bottom:6px">Home Page Running / Scrolling Text</h2>
+            <p style="color:var(--muted);font-size:0.83rem;margin-bottom:14px">Text saved here scrolls continuously across the top of the Home Page and Customer Portal.</p>
 
-            <div class="field"><label>Running Text Message</label><textarea id="admTickerText" rows="3" placeholder="e.g. ★ Voter PDF Without OTP & SNU PDF Print services are LIVE now! ★" oninput="previewTickerLive()"></textarea></div>
+            <div class="field"><label>Running Text Message</label><textarea id="admTickerText" rows="3" placeholder="e.g. ★ Welcome to Anowar Creation Digital Service Portal! ★" oninput="previewTickerLive()"></textarea></div>
             <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:14px">
               <div><label style="font-size:0.8rem;color:var(--muted);display:block;margin-bottom:4px">Text Color</label><input id="admTickerColor" type="color" value="#fde047" onchange="previewTickerLive()" style="width:56px;height:36px;border-radius:8px;border:1px solid var(--border);background:#050b18"></div>
-              <label class="check-item" style="margin-top:14px"><input id="admTickerEnabled" type="checkbox" onchange="previewTickerLive()"> Enable Running Text on Website</label>
+              <label class="check-item" style="margin-top:14px"><input id="admTickerEnabled" type="checkbox" checked onchange="previewTickerLive()"> Enable Running Text on Website</label>
             </div>
 
             <div style="font-size:0.75rem;color:var(--cyan);font-weight:800;margin-bottom:6px">LIVE MARQUEE PREVIEW:</div>
@@ -294,30 +294,38 @@
             <div id="admTickerStatus" class="alert"></div>
           </div>
         </div>
-      </section>
 
-      <!-- TAB 5: HOME HERO BANNER SLIDER -->
-      <section id="tabBanners" class="adm-section">
-        <div class="grid-2">
-          <div class="form-panel">
-            <h2 style="font-size:1.3rem;margin-bottom:12px">🖼️ Upload Home Hero Banner</h2>
-            <form id="bannerUploadForm">
-              <div class="field"><label>Banner Image (JPG/PNG/WEBP, max 5MB) *</label><input id="bnrFile" type="file" accept="image/*" required></div>
-              <div class="field"><label>Banner Title</label><input id="bnrTitle" placeholder="e.g. Fast PAN & Voter Services"></div>
-              <div class="field"><label>Description</label><textarea id="bnrDesc" rows="2" placeholder="Short description..."></textarea></div>
-              <div class="form-grid">
-                <div class="field"><label>Button Text</label><input id="bnrBtnText" placeholder="e.g. Apply Now"></div>
-                <div class="field"><label>Button Link URL</label><input id="bnrBtnUrl" placeholder="https://..."></div>
-              </div>
-              <div class="field"><label>Sort Order</label><input id="bnrOrder" type="number" value="1"></div>
-              <button id="bnrSaveBtn" class="btn btn-primary" type="submit" style="width:100%">Publish Banner →</button>
-            </form>
-            <div id="bnrStatus" class="alert"></div>
+        <!-- 3. Home Page Hero Featured Image / Banner Card (Red-Box Area Control) -->
+        <div id="heroBannerStudioCard" class="form-panel" style="margin-top:22px;border-color:rgba(0,229,255,0.38)">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+            <div>
+              <span class="pill" style="margin-bottom:6px">🖼️ HOME HERO CARD (RIGHT-SIDE FEATURED BOX)</span>
+              <h2 style="font-size:1.3rem">Change Home Page Hero Image / Banner Slider</h2>
+              <p style="color:var(--muted);font-size:0.84rem">Upload a new photo, poster, or promotional banner to replace the Home Page right-side featured box. Leave Title &amp; Description empty if your image already contains text.</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="resetHeroToDefault()">↺ Revert to Default Portfolio Image</button>
           </div>
 
-          <div class="card">
-            <h3 style="margin-bottom:12px">Active &amp; Saved Banners</h3>
-            <div id="adminBannersList" style="display:grid;gap:12px"></div>
+          <div class="grid-2" style="margin:0">
+            <form id="bannerUploadForm">
+              <div class="field"><label>Choose Hero Image / Banner (JPG/PNG/WEBP, max 5MB) *</label><input id="bnrFile" type="file" accept="image/*" required></div>
+              <div class="form-grid">
+                <div class="field"><label>Optional Overlay Title</label><input id="bnrTitle" placeholder="Leave blank for pure image"></div>
+                <div class="field"><label>Sort Order</label><input id="bnrOrder" type="number" value="1"></div>
+              </div>
+              <div class="field"><label>Optional Overlay Description</label><input id="bnrDesc" placeholder="Leave blank for pure image"></div>
+              <div class="form-grid">
+                <div class="field"><label>Optional Button Text</label><input id="bnrBtnText" placeholder="e.g. Apply Now"></div>
+                <div class="field"><label>Optional Button Link URL</label><input id="bnrBtnUrl" placeholder="https://..."></div>
+              </div>
+              <button id="bnrSaveBtn" class="btn btn-primary" type="submit" style="width:100%">Publish to Home Hero Box →</button>
+              <div id="bnrStatus" class="alert"></div>
+            </form>
+
+            <div>
+              <strong style="display:block;font-size:0.85rem;color:var(--cyan);margin-bottom:10px">ACTIVE HOME HERO BANNERS:</strong>
+              <div id="adminBannersList" style="display:grid;gap:10px;max-height:340px;overflow-y:auto"></div>
+            </div>
           </div>
         </div>
       </section>
@@ -626,6 +634,7 @@
                 <input type="file" accept="application/pdf" hidden onchange="uploadResultPdf('${oid}', '${escHtml(o.user_id || '')}', this)">
               </label>
               ${resFileLink}
+              <button type="button" class="btn btn-ghost btn-sm" style="width:100%;margin-top:6px;font-size:0.72rem;color:#fca5a5" onclick="deleteOrderAdmin('${oid}')">🗑️ Delete Order</button>
             </td>
           </tr>
         `;
@@ -641,6 +650,13 @@
       }
       const saved = newStatus + (reason.trim() ? ' — Reason: ' + reason.trim() : '');
       const { error } = await supabaseClient.from('orders').update({ status: saved }).eq('order_id', orderId);
+      if (error) return alert('Error: ' + error.message);
+      await reloadAllData();
+    }
+
+    async function deleteOrderAdmin(orderId) {
+      if (!confirm('Permanently delete order ' + orderId + '?')) return;
+      const { error } = await supabaseClient.from('orders').delete().eq('order_id', orderId);
       if (error) return alert('Error: ' + error.message);
       await reloadAllData();
     }
@@ -827,8 +843,25 @@
       document.getElementById('admTickerPreviewTrack').innerHTML = `<span>✦ ${escHtml(txt)}</span><span>✦ ${escHtml(txt)}</span>`;
     }
 
+    function showDbErrorWithSqlBtn(el, errMsg) {
+      el.className = 'alert show error';
+      el.innerHTML = `<strong>Database Permission Needed:</strong> ${escHtml(errMsg)}<div style="margin-top:8px"><button type="button" class="btn btn-primary btn-sm" onclick="copyFullSqlFix()">📋 Copy SQL Fix &amp; Paste in Supabase SQL Editor</button></div>`;
+    }
+
+    async function copyFullSqlFix() {
+      const box = document.getElementById('sqlPreviewBox');
+      let sql = box?.value || '';
+      if (!sql) {
+        try { const r = await fetch('../supabase-ultra-setup.sql'); if (r.ok) sql = await r.text(); } catch (_) {}
+      }
+      if (!sql) return alert('Open supabase-ultra-setup.sql from your folder and run it in Supabase SQL Editor.');
+      await navigator.clipboard.writeText(sql);
+      alert('Complete SQL copied! Open Supabase Dashboard -> SQL Editor -> Paste & click RUN.');
+    }
+
     async function saveRunningTicker() {
       const status = document.getElementById('admTickerStatus');
+      status.className = 'alert show info'; status.textContent = 'Saving running text...';
       const payload = {
         id: 1,
         ticker_text: document.getElementById('admTickerText').value.trim(),
@@ -837,8 +870,8 @@
         updated_at: new Date().toISOString()
       };
       const { error } = await supabaseClient.from('site_home_banner_settings').upsert(payload, { onConflict: 'id' });
-      if (error) { status.className = 'alert show error'; status.textContent = error.message; return; }
-      status.className = 'alert show success'; status.textContent = 'Running text saved! It is now scrolling across the Home Page & Customer Portal.';
+      if (error) { showDbErrorWithSqlBtn(status, error.message); return; }
+      status.className = 'alert show success'; status.textContent = '✓ Running text saved! It is now scrolling across the Home Page & Customer Portal.';
     }
 
     async function uploadNoticeImg(event) {
@@ -881,13 +914,24 @@
 
     // --- HERO BANNERS ---
     async function loadBannersAdmin() {
-      const { data } = await supabaseClient.from('site_home_banners').select('*').order('sort_order', { ascending: true });
+      const { data, error } = await supabaseClient.from('site_home_banners').select('*').order('sort_order', { ascending: true });
       const box = document.getElementById('adminBannersList');
-      if (!data?.length) { box.innerHTML = '<p style="color:var(--muted)">No custom banners uploaded yet.</p>'; return; }
+      if (error) {
+        box.innerHTML = `<div class="alert show error" style="margin:0">${escHtml(error.message)}</div>`;
+        return;
+      }
+      if (!data?.length) {
+        box.innerHTML = `<div style="padding:14px;border-radius:12px;background:rgba(5,11,24,0.85);border:1px dashed var(--border);color:var(--muted);font-size:0.84rem">Currently showing the default <strong>Anowar Ali Mondal Portfolio Graphic</strong> on the Home Page. Upload an image on the left to replace it or create a multi-image slider.</div>`;
+        return;
+      }
       box.innerHTML = data.map(b => `
         <div style="display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;background:rgba(5,11,24,0.85);border:1px solid var(--border)">
-          <img src="${escHtml(b.image_url)}" style="width:72px;height:52px;object-fit:cover;border-radius:8px">
-          <div style="flex:1"><strong>${escHtml(b.title || 'Banner')}</strong><div style="font-size:0.76rem;color:var(--muted)">Order: ${b.sort_order}</div></div>
+          <img src="${escHtml(b.image_url)}" style="width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--border)">
+          <div style="flex:1;min-width:0">
+            <strong>${escHtml(b.title || 'Pure Image Banner')}</strong>
+            <div style="font-size:0.76rem;color:var(--muted)">${b.is_active ? '🟢 Live on Home' : '⚪ Hidden'} • Order: ${b.sort_order}</div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="toggleBannerActive('${b.id}', ${!b.is_active})">${b.is_active ? 'Hide' : 'Show'}</button>
           <button type="button" class="btn btn-ghost btn-sm" style="color:#fca5a5" onclick="deleteBanner('${b.id}')">Delete</button>
         </div>
       `).join('');
@@ -898,29 +942,49 @@
       const file = document.getElementById('bnrFile').files?.[0];
       if (!file) return;
       const status = document.getElementById('bnrStatus');
-      status.className = 'alert show info'; status.textContent = 'Uploading banner...';
-      const path = `${adminUser.id}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-      const { data, error } = await supabaseClient.storage.from('site-home-banners').upload(path, file, { contentType: file.type });
-      if (error) { status.className = 'alert show error'; status.textContent = error.message; return; }
-      const url = supabaseClient.storage.from('site-home-banners').getPublicUrl(data.path).data.publicUrl;
-      await supabaseClient.from('site_home_banners').insert({
-        image_url: url,
-        title: document.getElementById('bnrTitle').value.trim(),
-        description: document.getElementById('bnrDesc').value.trim(),
-        button_text: document.getElementById('bnrBtnText').value.trim(),
-        button_url: document.getElementById('bnrBtnUrl').value.trim(),
-        sort_order: Number(document.getElementById('bnrOrder').value) || 1,
-        is_active: true
-      });
-      e.target.reset();
-      status.className = 'alert show success'; status.textContent = 'Hero Banner published!';
-      await loadBannersAdmin();
+      const btn = document.getElementById('bnrSaveBtn');
+      btn.disabled = true;
+      status.className = 'alert show info'; status.textContent = 'Uploading image to Home Hero Box...';
+      try {
+        const path = `${adminUser.id}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+        const { data, error } = await supabaseClient.storage.from('site-home-banners').upload(path, file, { contentType: file.type, upsert: false });
+        if (error) { showDbErrorWithSqlBtn(status, error.message); return; }
+        const url = supabaseClient.storage.from('site-home-banners').getPublicUrl(data.path).data.publicUrl;
+        const { error: insErr } = await supabaseClient.from('site_home_banners').insert({
+          image_url: url,
+          title: document.getElementById('bnrTitle').value.trim(),
+          description: document.getElementById('bnrDesc').value.trim(),
+          button_text: document.getElementById('bnrBtnText').value.trim(),
+          button_url: document.getElementById('bnrBtnUrl').value.trim(),
+          sort_order: Number(document.getElementById('bnrOrder').value) || 1,
+          is_active: true
+        });
+        if (insErr) { showDbErrorWithSqlBtn(status, insErr.message); return; }
+        e.target.reset();
+        status.className = 'alert show success'; status.textContent = '✓ Published! Refresh the Home Page to see your new Hero Image.';
+        await loadBannersAdmin();
+      } finally {
+        btn.disabled = false;
+      }
     });
 
+    async function toggleBannerActive(id, nextState) {
+      await supabaseClient.from('site_home_banners').update({ is_active: nextState }).eq('id', id);
+      await loadBannersAdmin();
+    }
+
     async function deleteBanner(id) {
-      if (!confirm('Delete this banner?')) return;
+      if (!confirm('Delete this banner image?')) return;
       await supabaseClient.from('site_home_banners').delete().eq('id', id);
       await loadBannersAdmin();
+    }
+
+    async function resetHeroToDefault() {
+      if (!confirm('Hide all custom banners and revert the Home Hero Box back to the default Anowar Portfolio graphic?')) return;
+      await supabaseClient.from('site_home_banners').update({ is_active: false }).eq('is_active', true);
+      await loadBannersAdmin();
+      const status = document.getElementById('bnrStatus');
+      status.className = 'alert show success'; status.textContent = '✓ Reverted to default portfolio graphic.';
     }
 
     // --- CUSTOMER CRM ---
