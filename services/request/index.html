@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Service Application | Anowar Creation</title>
+  <link rel="icon" type="image/webp" href="../../assets/anowar-logo.webp">
+  <link rel="stylesheet" href="../../css/modern-ui.css">
+</head>
+<body>
+  <div id="liveTicker" class="ac-ticker" hidden>
+    <span class="ac-ticker-badge">📢 LIVE UPDATE</span>
+    <div class="ac-ticker-viewport"><div id="liveTickerTrack" class="ac-ticker-track"></div></div>
+  </div>
+
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="brand" href="../../pages/dashboard.html">
+        <img src="../../assets/anowar-logo.webp" alt="Anowar Creation Logo">
+        <div>
+          <div class="brand-title">ANOWAR <span>CREATION</span></div>
+          <span class="brand-sub">⚡ DIGITAL SERVICE PORTAL</span>
+        </div>
+      </a>
+      <div class="nav-actions">
+        <a class="btn btn-ghost btn-sm" href="../../pages/orders.html">📦 My Orders</a>
+        <a class="btn btn-primary btn-sm" href="../../pages/dashboard.html">← Back to Dashboard</a>
+      </div>
+      <a class="btn btn-ghost btn-sm page-header-back" href="../../pages/dashboard.html">← Back to Dashboard</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <span class="pill">⚡ DIGITAL SERVICE PORTAL</span>
+        <h1 id="srvHeading">Service Application</h1>
+        <p id="srvSub">Complete the form below to submit your request.</p>
+      </div>
+    </div>
+    
+    <section class="form-panel" style="max-width:740px;margin:0 auto">
+      <div id="srvPriceBanner" class="alert show info" style="margin-top:0;margin-bottom:18px;display:none"></div>
+      <form id="dynServiceForm">
+        <div class="form-grid">
+          <div class="field"><label>Applicant Full Name *</label><input id="reqName" required placeholder="Enter full name"></div>
+          <div class="field"><label>Mobile / WhatsApp Number *</label><input id="reqPhone" type="tel" required placeholder="+91XXXXXXXXXX"></div>
+        </div>
+        <div id="dynamicFieldsContainer"></div>
+        <div class="field"><label>Additional Notes / Instructions</label><textarea id="reqExtra" rows="3" placeholder="Any extra details or instructions..."></textarea></div>
+        <button id="reqSubmitBtn" class="btn btn-primary" type="submit" style="width:100%">Submit Request →</button>
+      </form>
+      <div id="reqMsg" class="alert"></div>
+    </section>
+    
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>© <span data-year></span> Anowar Creation</span>
+      <a href="../../pages/support.html" style="color:var(--cyan)">Need help? Message Admin →</a>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../../config/supabase.js"></script>
+  <script src="../../js/portal-core.js"></script>
+  <script src="../../js/services-catalog.js"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => loadLiveTickerAndNotice(false));</script>
+  
+  <script>
+    let activeService = null;
+    (async function initDynamicService() {
+      const u = await requireAuth('../../auth/login.html');
+      if (!u) return;
+      document.getElementById('reqName').value = u.user_metadata?.name || '';
+      document.getElementById('reqPhone').value = u.user_metadata?.mobile_number || '';
+
+      const key = new URLSearchParams(window.location.search).get('key') || 'digital-support';
+      const all = await getMergedServices();
+      activeService = all.find(s => s.service_key === key) || all[0];
+
+      document.title = activeService.name + ' | Anowar Creation';
+      document.getElementById('srvHeading').textContent = activeService.icon + ' ' + activeService.name;
+      document.getElementById('srvSub').textContent = activeService.description || activeService.subtitle || '';
+
+      if (!activeService.is_active) {
+        document.getElementById('dynServiceForm').innerHTML = '<div class="alert show error"><strong>🔒 Service Closed / Under Maintenance:</strong> This service is currently turned OFF by the administrator. Please check back later.</div>';
+        return;
+      }
+
+      if (Number(activeService.price) > 0) {
+        const pb = document.getElementById('srvPriceBanner');
+        pb.style.display = 'block';
+        pb.innerHTML = `💰 <strong>Service Charge:</strong> ₹${activeService.price} (${escHtml(activeService.price_unit || 'per service')})`;
+      }
+
+      const fields = activeService.fields || [
+        { id: 'refDetail', label: 'Document / Reference Number *', placeholder: 'Enter ID, application number, or reference' }
+      ];
+      document.getElementById('dynamicFieldsContainer').innerHTML = fields.map(f => {
+        if (f.type === 'select') {
+          return `<div class="field"><label>${escHtml(f.label)}</label><select id="df_${escHtml(f.id)}">${(f.options || []).map(o => `<option value="${escHtml(o)}">${escHtml(o)}</option>`).join('')}</select></div>`;
+        }
+        return `<div class="field"><label>${escHtml(f.label)}</label><input id="df_${escHtml(f.id)}" placeholder="${escHtml(f.placeholder || '')}" ${f.label.includes('*') ? 'required' : ''}></div>`;
+      }).join('');
+    })();
+
+    document.getElementById('dynServiceForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!activeService) return;
+      const name = document.getElementById('reqName').value.trim();
+      const phone = document.getElementById('reqPhone').value.trim();
+      const extra = document.getElementById('reqExtra').value.trim();
+      const msg = document.getElementById('reqMsg');
+      const btn = document.getElementById('reqSubmitBtn');
+
+      const fields = activeService.fields || [{ id: 'refDetail', label: 'Reference' }];
+      const parts = [];
+      fields.forEach(f => {
+        const val = document.getElementById('df_' + f.id)?.value?.trim();
+        if (val) parts.push(`${f.label.replace('*', '').trim()}: ${val}`);
+      });
+      if (extra) parts.push('Notes: ' + extra);
+
+      btn.disabled = true;
+      msg.className = 'alert show info'; msg.textContent = 'Submitting request...';
+      try {
+        const orderId = await submitServiceOrder({
+          service: activeService.name,
+          customerName: name,
+          phone,
+          amount: Number(activeService.price) || 0,
+          requirement: parts.join(' | ') || activeService.name
+        });
+        msg.className = 'alert show success';
+        msg.innerHTML = `<strong>Submitted Successfully!</strong> Order ID: <b>${orderId}</b>. <a href="../../pages/orders.html" style="text-decoration:underline;font-weight:700">Track in My Orders →</a>`;
+        e.target.reset();
+      } catch (err) {
+        msg.className = 'alert show error'; msg.textContent = err.message;
+      } finally { btn.disabled = false; }
+    });
+  </script>
+    
+</body>
+</html>

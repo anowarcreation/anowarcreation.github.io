@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PAN Card Services | Anowar Creation</title>
+  <link rel="icon" type="image/webp" href="../../assets/anowar-logo.webp">
+  <link rel="stylesheet" href="../../css/modern-ui.css">
+</head>
+<body>
+  <div id="liveTicker" class="ac-ticker" hidden>
+    <span class="ac-ticker-badge">📢 LIVE UPDATE</span>
+    <div class="ac-ticker-viewport"><div id="liveTickerTrack" class="ac-ticker-track"></div></div>
+  </div>
+
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="brand" href="../../pages/dashboard.html">
+        <img src="../../assets/anowar-logo.webp" alt="Anowar Creation Logo">
+        <div>
+          <div class="brand-title">ANOWAR <span>CREATION</span></div>
+          <span class="brand-sub">🪪 PAN CARD SERVICES</span>
+        </div>
+      </a>
+      <div class="nav-actions">
+        <a class="btn btn-ghost btn-sm" href="../../pages/orders.html">📦 My Orders</a>
+        <a class="btn btn-primary btn-sm" href="../../pages/dashboard.html">← Back to Dashboard</a>
+      </div>
+      <a class="btn btn-ghost btn-sm page-header-back" href="../../pages/dashboard.html">← Back to Dashboard</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <span class="pill">🪪 PAN CARD SERVICES</span>
+        <h1 id="srvHeading">PAN Card Services</h1>
+        <p id="srvSub">New PAN application, correction, e-PAN PDF, Aadhaar link, status check & PAN finder.</p>
+      </div>
+    </div>
+    
+    <section class="form-panel" style="max-width:740px;margin:0 auto">
+      <form id="panForm">
+        <div class="field">
+          <label>Select PAN Service Type *</label>
+          <select id="panType" onchange="togglePanFields()" required>
+            <option value="New PAN">New PAN Card Apply</option>
+            <option value="PAN Correction">PAN Card Correction</option>
+            <option value="PAN PDF">e-PAN PDF Download</option>
+            <option value="PAN to Aadhaar Link">PAN to Aadhaar Link</option>
+            <option value="PAN Status Check">PAN Status Check</option>
+            <option value="Aadhaar to PAN Finder">Aadhaar to PAN Finder</option>
+          </select>
+        </div>
+
+        <div id="correctionBox" class="field" style="display:none">
+          <label>Select Correction(s) Required</label>
+          <div class="check-grid">
+            <label class="check-item"><input type="checkbox" value="Name"> Name</label>
+            <label class="check-item"><input type="checkbox" value="Date of Birth"> Date of Birth</label>
+            <label class="check-item"><input type="checkbox" value="Father/Mother Name"> Father/Mother Name</label>
+            <label class="check-item"><input type="checkbox" value="Address"> Address</label>
+            <label class="check-item"><input type="checkbox" value="Photo"> Photo</label>
+            <label class="check-item"><input type="checkbox" value="Signature"> Signature</label>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field"><label>Applicant Full Name *</label><input id="panName" required placeholder="Enter full name"></div>
+          <div class="field"><label>Mobile Number *</label><input id="panPhone" type="tel" required placeholder="+91XXXXXXXXXX"></div>
+          <div class="field"><label>Date of Birth</label><input id="panDob" type="date"></div>
+          <div class="field"><label>Aadhaar Number</label><input id="panAadhaar" placeholder="12-digit Aadhaar number"></div>
+        </div>
+        <div class="field"><label>Existing PAN / Acknowledgement Number</label><input id="panNumber" placeholder="ABCDE1234F"></div>
+        <div class="field"><label>Address / Additional Details</label><textarea id="panNotes" rows="3" placeholder="Enter address or extra instructions..."></textarea></div>
+        <button id="panBtn" class="btn btn-primary" type="submit" style="width:100%">Submit PAN Request →</button>
+      </form>
+      <div id="panMsg" class="alert"></div>
+    </section>
+    
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>© <span data-year></span> Anowar Creation</span>
+      <a href="../../pages/support.html" style="color:var(--cyan)">Need help? Message Admin →</a>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../../config/supabase.js"></script>
+  <script src="../../js/portal-core.js"></script>
+  <script src="../../js/services-catalog.js"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => loadLiveTickerAndNotice(false));</script>
+  
+  <script>
+    function togglePanFields() {
+      document.getElementById('correctionBox').style.display = document.getElementById('panType').value === 'PAN Correction' ? 'block' : 'none';
+    }
+    (async () => {
+      const u = await requireAuth('../../auth/login.html');
+      if (!u) return;
+      document.getElementById('panName').value = u.user_metadata?.name || '';
+      document.getElementById('panPhone').value = u.user_metadata?.mobile_number || '';
+      const mode = new URLSearchParams(window.location.search).get('mode');
+      if (mode) {
+        const sel = document.getElementById('panType');
+        for (const opt of sel.options) { if (opt.value.toLowerCase() === mode.toLowerCase()) sel.value = opt.value; }
+        togglePanFields();
+      }
+    })();
+    document.getElementById('panForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const type = document.getElementById('panType').value, name = document.getElementById('panName').value.trim(), phone = document.getElementById('panPhone').value.trim();
+      const dob = document.getElementById('panDob').value, aadhaar = document.getElementById('panAadhaar').value.trim(), panNo = document.getElementById('panNumber').value.trim(), notes = document.getElementById('panNotes').value.trim();
+      const msg = document.getElementById('panMsg'), btn = document.getElementById('panBtn');
+      const parts = [];
+      if (type === 'PAN Correction') {
+        const checks = [...document.querySelectorAll('#correctionBox input:checked')].map(c => c.value);
+        if (!checks.length) { msg.className = 'alert show error'; msg.textContent = 'Select at least one correction field.'; return; }
+        parts.push('Corrections: ' + checks.join(', '));
+      }
+      if (dob) parts.push('DOB: ' + dob);
+      if (aadhaar) parts.push('Aadhaar: ' + aadhaar);
+      if (panNo) parts.push('PAN/Ack: ' + panNo);
+      if (notes) parts.push('Details: ' + notes);
+      btn.disabled = true; msg.className = 'alert show info'; msg.textContent = 'Submitting...';
+      try {
+        const orderId = await submitServiceOrder({ service: 'PAN Card - ' + type, customerName: name, phone, requirement: parts.join(' | ') || type });
+        msg.className = 'alert show success'; msg.innerHTML = `<strong>Submitted!</strong> Appointment No: <b>${orderId}</b>. <a href="../../pages/orders.html" style="text-decoration:underline;font-weight:700">Track Order →</a>`;
+        e.target.reset();
+      } catch (err) { msg.className = 'alert show error'; msg.textContent = err.message; } finally { btn.disabled = false; }
+    });
+  </script>
+    
+</body>
+</html>

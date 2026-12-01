@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voter Card Services | Anowar Creation</title>
+  <link rel="icon" type="image/webp" href="../../assets/anowar-logo.webp">
+  <link rel="stylesheet" href="../../css/modern-ui.css">
+</head>
+<body>
+  <div id="liveTicker" class="ac-ticker" hidden>
+    <span class="ac-ticker-badge">📢 LIVE UPDATE</span>
+    <div class="ac-ticker-viewport"><div id="liveTickerTrack" class="ac-ticker-track"></div></div>
+  </div>
+
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="brand" href="../../pages/dashboard.html">
+        <img src="../../assets/anowar-logo.webp" alt="Anowar Creation Logo">
+        <div>
+          <div class="brand-title">ANOWAR <span>CREATION</span></div>
+          <span class="brand-sub">🗳️ VOTER CARD SERVICES</span>
+        </div>
+      </a>
+      <div class="nav-actions">
+        <a class="btn btn-ghost btn-sm" href="../../pages/orders.html">📦 My Orders</a>
+        <a class="btn btn-primary btn-sm" href="../../pages/dashboard.html">← Back to Dashboard</a>
+      </div>
+      <a class="btn btn-ghost btn-sm page-header-back" href="../../pages/dashboard.html">← Back to Dashboard</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <span class="pill">🗳️ VOTER CARD SERVICES</span>
+        <h1 id="srvHeading">Voter Card Services</h1>
+        <p id="srvSub">Voter PDF without OTP, Voter Mobile Link, Emergency Voter Link, Status Check & Correction.</p>
+      </div>
+    </div>
+    
+    <section class="form-panel" style="max-width:740px;margin:0 auto">
+      <form id="voterForm">
+        <div class="field">
+          <label>Select Voter Service Type *</label>
+          <select id="voterType" onchange="toggleVoterFields()" required>
+            <option value="Voter Card PDF">Voter Card PDF (Without OTP)</option>
+            <option value="Voter Mobile Link">Voter Mobile Link (Without OTP)</option>
+            <option value="Emergency Voter Link">Emergency Voter Link (OTP Based)</option>
+            <option value="New Voter Apply">New Voter Card Apply</option>
+            <option value="Voter Card Correction">Voter Card Correction</option>
+            <option value="Voter Status Check">Voter Status Check</option>
+          </select>
+        </div>
+
+        <div id="voterCorrectionBox" class="field" style="display:none">
+          <label>Select Correction(s) Required</label>
+          <div class="check-grid">
+            <label class="check-item"><input type="checkbox" value="Name"> Name</label>
+            <label class="check-item"><input type="checkbox" value="Date of Birth / Age"> Date of Birth / Age</label>
+            <label class="check-item"><input type="checkbox" value="Address"> Address</label>
+            <label class="check-item"><input type="checkbox" value="Photo"> Photo</label>
+            <label class="check-item"><input type="checkbox" value="Gender"> Gender</label>
+            <label class="check-item"><input type="checkbox" value="Relation Details"> Relation Details</label>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field"><label>Applicant Full Name *</label><input id="voterName" required placeholder="Enter full name"></div>
+          <div class="field"><label>Mobile Number *</label><input id="voterPhone" type="tel" required placeholder="+91XXXXXXXXXX"></div>
+          <div class="field"><label>EPIC / Voter ID Number</label><input id="voterEpic" placeholder="e.g. WB/12/345/678901"></div>
+          <div class="field"><label>Date of Birth</label><input id="voterDob" type="date"></div>
+        </div>
+        <div class="field"><label>Full Address</label><textarea id="voterAddr" rows="2" placeholder="Village/Town, Post Office, District, PIN"></textarea></div>
+        <div class="field"><label>Additional Details</label><textarea id="voterNotes" rows="2" placeholder="Any extra instructions..."></textarea></div>
+        <button id="voterBtn" class="btn btn-primary" type="submit" style="width:100%">Submit Voter Request →</button>
+      </form>
+      <div id="voterMsg" class="alert"></div>
+    </section>
+    
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>© <span data-year></span> Anowar Creation</span>
+      <a href="../../pages/support.html" style="color:var(--cyan)">Need help? Message Admin →</a>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../../config/supabase.js"></script>
+  <script src="../../js/portal-core.js"></script>
+  <script src="../../js/services-catalog.js"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => loadLiveTickerAndNotice(false));</script>
+  
+  <script>
+    function toggleVoterFields() {
+      document.getElementById('voterCorrectionBox').style.display = document.getElementById('voterType').value === 'Voter Card Correction' ? 'block' : 'none';
+    }
+    (async () => {
+      const u = await requireAuth('../../auth/login.html');
+      if (!u) return;
+      document.getElementById('voterName').value = u.user_metadata?.name || '';
+      document.getElementById('voterPhone').value = u.user_metadata?.mobile_number || '';
+      const mode = new URLSearchParams(window.location.search).get('mode');
+      if (mode) {
+        const sel = document.getElementById('voterType');
+        for (const opt of sel.options) { if (opt.value.toLowerCase() === mode.toLowerCase()) sel.value = opt.value; }
+        toggleVoterFields();
+      }
+    })();
+    document.getElementById('voterForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const type = document.getElementById('voterType').value, name = document.getElementById('voterName').value.trim(), phone = document.getElementById('voterPhone').value.trim();
+      const dob = document.getElementById('voterDob').value, epic = document.getElementById('voterEpic').value.trim(), addr = document.getElementById('voterAddr').value.trim(), notes = document.getElementById('voterNotes').value.trim();
+      const msg = document.getElementById('voterMsg'), btn = document.getElementById('voterBtn');
+      const parts = [];
+      if (type === 'Voter Card Correction') {
+        const checks = [...document.querySelectorAll('#voterCorrectionBox input:checked')].map(c => c.value);
+        if (!checks.length) { msg.className = 'alert show error'; msg.textContent = 'Select at least one correction field.'; return; }
+        parts.push('Corrections: ' + checks.join(', '));
+      }
+      if (epic) parts.push('EPIC: ' + epic);
+      if (dob) parts.push('DOB: ' + dob);
+      if (addr) parts.push('Address: ' + addr);
+      if (notes) parts.push('Notes: ' + notes);
+      btn.disabled = true; msg.className = 'alert show info'; msg.textContent = 'Submitting...';
+      try {
+        const orderId = await submitServiceOrder({ service: 'Voter Services - ' + type, customerName: name, phone, requirement: parts.join(' | ') || type });
+        msg.className = 'alert show success'; msg.innerHTML = `<strong>Submitted!</strong> Appointment No: <b>${orderId}</b>. <a href="../../pages/orders.html" style="text-decoration:underline;font-weight:700">Track Order →</a>`;
+        e.target.reset();
+      } catch (err) { msg.className = 'alert show error'; msg.textContent = err.message; } finally { btn.disabled = false; }
+    });
+  </script>
+    
+</body>
+</html>
