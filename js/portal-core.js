@@ -148,6 +148,23 @@
 
     const { error } = await c.from('orders').insert(payload);
     if (error) throw error;
+
+    // Trigger Gmail / Email Plugin notification to Admin automatically
+    try {
+      c.functions.invoke('send-portal-mail', {
+        body: {
+          action: 'order_alert',
+          order_id: orderId,
+          service,
+          customer_name: customerName,
+          phone,
+          amount: Number(amount) || 0,
+          payment_method: paymentMethod,
+          requirement
+        }
+      }).catch(() => {});
+    } catch (_) {}
+
     return orderId;
   };
 

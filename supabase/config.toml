@@ -6,3 +6,6 @@ verify_jwt = true
 
 [functions.admin-customer-management]
 verify_jwt = true
+
+[functions.send-portal-mail]
+verify_jwt = true

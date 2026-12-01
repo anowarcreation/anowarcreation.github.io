@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Anowar Creation | Digital Service &amp; Student Portal</title>
   <link rel="icon" type="image/webp" href="assets/anowar-logo.webp">
-  <link rel="stylesheet" href="css/modern-ui.css">
+  <link rel="stylesheet" href="css/modern-ui.css?v=20261201">
 </head>
 <body>
 
@@ -306,36 +306,99 @@
   </script>
 
   <script>
-    (async function initHeroCarousel() {
-      if (!window.supabaseClient) return;
-      try {
-        const { data: banners } = await supabaseClient
-          .from('site_home_banners')
-          .select('*')
-          .eq('is_active', true)
-          .order('sort_order', { ascending: true })
-          .order('created_at', { ascending: false });
-        if (!banners || !banners.length) return;
-        const stage = document.getElementById('homeBannerStage');
-        let idx = 0;
-        function renderSlide(i) {
-          idx = (i + banners.length) % banners.length;
-          const b = banners[idx];
-          const btnHtml = (b.button_text && b.button_url)
-            ? `<a class="btn btn-primary btn-sm" href="${escHtml(b.button_url)}" target="_blank" rel="noopener">${escHtml(b.button_text)} →</a>`
-            : '';
-          const navHtml = banners.length > 1
-            ? `<button type="button" class="banner-arrow prev" onclick="window._setHeroSlide(${idx - 1})" aria-label="Previous">‹</button>
-               <button type="button" class="banner-arrow next" onclick="window._setHeroSlide(${idx + 1})" aria-label="Next">›</button>
-               <div class="banner-dots">${banners.map((_, k) => `<button type="button" class="${k === idx ? 'active' : ''}" onclick="window._setHeroSlide(${k})" aria-label="Slide ${k + 1}"></button>`).join('')}</div>`
-            : '';
-          const hasCaption = Boolean((b.title && b.title.trim()) || (b.description && b.description.trim()) || btnHtml);
-          stage.innerHTML = `${navHtml}<img class="banner-img" src="${escHtml(b.image_url)}" alt="${escHtml(b.title || 'Featured Banner')}">${hasCaption ? `<div class="banner-overlay">${b.title ? `<h3>${escHtml(b.title)}</h3>` : ''}${b.description ? `<p>${escHtml(b.description)}</p>` : ''}${btnHtml}</div>` : ''}`;
+    (function initHeroCarousel() {
+      let banners = [];
+      let idx = 0;
+      let slideTimer = null;
+
+      window._handleHeroImgError = async function (imgEl, rawUrl) {
+        if (!imgEl || imgEl.dataset.fallbackTried === '2') return;
+        if (!imgEl.dataset.fallbackTried && window.supabaseClient && rawUrl && rawUrl.includes('/site-home-banners/')) {
+          imgEl.dataset.fallbackTried = '1';
+          try {
+            const relPath = decodeURIComponent(rawUrl.split('/site-home-banners/')[1].split('?')[0]);
+            const { data } = await supabaseClient.storage.from('site-home-banners').createSignedUrl(relPath, 3600);
+            if (data?.signedUrl) {
+              imgEl.src = data.signedUrl;
+              return;
+            }
+          } catch (_) {}
         }
-        window._setHeroSlide = renderSlide;
-        renderSlide(0);
-        if (banners.length > 1) setInterval(() => renderSlide(idx + 1), 5000);
-      } catch (_) {}
+        imgEl.dataset.fallbackTried = '2';
+        imgEl.src = 'assets/anowar-portfolio-hero.webp';
+      };
+
+      function renderSlide(i) {
+        const stage = document.getElementById('homeBannerStage');
+        if (!stage) return;
+        if (!banners.length) {
+          stage.innerHTML = `<img class="banner-img" src="assets/anowar-portfolio-hero.webp" alt="Anowar Ali Mondal — Anowar Creation Digital Portal">`;
+          return;
+        }
+        idx = (i + banners.length) % banners.length;
+        const b = banners[idx];
+        const rawUrl = String(b.image_url || '').trim();
+        const imgSrc = rawUrl ? (rawUrl + (rawUrl.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(b.updated_at || b.id || '1')) : 'assets/anowar-portfolio-hero.webp';
+        const btnHtml = (b.button_text && b.button_url)
+          ? `<a class="btn btn-primary btn-sm" href="${escHtml(b.button_url)}" target="_blank" rel="noopener">${escHtml(b.button_text)} →</a>`
+          : '';
+        const navHtml = banners.length > 1
+          ? `<button type="button" class="banner-arrow prev" onclick="window._setHeroSlide(${idx - 1})" aria-label="Previous">‹</button>
+             <button type="button" class="banner-arrow next" onclick="window._setHeroSlide(${idx + 1})" aria-label="Next">›</button>
+             <div class="banner-dots">${banners.map((_, k) => `<button type="button" class="${k === idx ? 'active' : ''}" onclick="window._setHeroSlide(${k})" aria-label="Slide ${k + 1}"></button>`).join('')}</div>`
+          : '';
+        const hasCaption = Boolean((b.title && b.title.trim()) || (b.description && b.description.trim()) || btnHtml);
+        stage.innerHTML = `${navHtml}<img class="banner-img" src="${escHtml(imgSrc)}" alt="${escHtml(b.title || 'Featured Banner')}" onerror="window._handleHeroImgError(this, '${escHtml(rawUrl)}')">${hasCaption ? `<div class="banner-overlay">${b.title ? `<h3>${escHtml(b.title)}</h3>` : ''}${b.description ? `<p>${escHtml(b.description)}</p>` : ''}${btnHtml}</div>` : ''}`;
+      }
+
+      window._setHeroSlide = function (i) {
+        renderSlide(i);
+        if (slideTimer) clearInterval(slideTimer);
+        if (banners.length > 1) slideTimer = setInterval(() => renderSlide(idx + 1), 5000);
+      };
+
+      async function fetchHeroBanners() {
+        if (!window.supabaseClient) return;
+        try {
+          let { data, error } = await supabaseClient
+            .from('site_home_banners')
+            .select('*')
+            .eq('is_active', true)
+            .order('sort_order', { ascending: true })
+            .order('updated_at', { ascending: false });
+
+          if (error) {
+            const fallback = await supabaseClient.from('site_home_banners').select('*');
+            if (!fallback.error && Array.isArray(fallback.data)) {
+              data = fallback.data
+                .filter(row => row.is_active !== false)
+                .sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
+            }
+          }
+
+          banners = Array.isArray(data) ? data.filter(row => row && row.image_url) : [];
+          renderSlide(0);
+          if (slideTimer) clearInterval(slideTimer);
+          if (banners.length > 1) {
+            slideTimer = setInterval(() => renderSlide(idx + 1), 5000);
+          }
+        } catch (err) {
+          console.warn('Hero banner load error:', err);
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        fetchHeroBanners();
+        if (window.supabaseClient) {
+          try {
+            supabaseClient
+              .channel('home-hero-live-sync')
+              .on('postgres_changes', { event: '*', schema: 'public', table: 'site_home_banners' }, () => fetchHeroBanners())
+              .on('postgres_changes', { event: '*', schema: 'public', table: 'site_home_banner_settings' }, () => loadLiveTickerAndNotice(false))
+              .subscribe();
+          } catch (_) {}
+        }
+      });
     })();
   </script>
 </body>

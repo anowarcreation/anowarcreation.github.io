@@ -38,7 +38,7 @@
     const nextUrl = redirectParam || '../pages/dashboard.html';
     async function googleSignIn() {
       const msg = document.getElementById('msg'); msg.className = 'alert show info'; msg.textContent = 'Redirecting to Google...';
-      const { error } = await supabaseClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: new URL(nextUrl, window.location.href).href } });
+      const { error } = await supabaseClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: new URL(nextUrl, window.location.href).href, queryParams: { prompt: 'select_account' } } });
       if (error) { msg.className = 'alert show error'; msg.textContent = error.message; }
     }
     document.getElementById('loginForm').addEventListener('submit', async (e) => {

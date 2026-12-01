@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin Command Center | Anowar Creation</title>
   <link rel="icon" type="image/webp" href="../assets/anowar-logo.webp">
-  <link rel="stylesheet" href="../css/modern-ui.css">
+  <link rel="stylesheet" href="../css/modern-ui.css?v=20261201">
   <style>
     .adm-shell { display: flex; min-height: 100vh; }
     .adm-side {
@@ -123,6 +123,7 @@
       <div class="adm-group">CRM &amp; Messages</div>
       <button type="button" class="adm-nav-btn" onclick="showTab('tabCustomers', this)"><span>👥 Customers &amp; Passwords</span><span id="badgeCustomers" class="adm-badge-cnt">0</span></button>
       <button type="button" class="adm-nav-btn" onclick="showTab('tabMessages', this);loadAdminThreads()"><span>💬 Support Chat Inbox</span><span id="badgeChats" class="adm-badge-cnt">0</span></button>
+      <button type="button" class="adm-nav-btn" onclick="showTab('tabMailPlugin', this);renderMailPluginSubscribers()"><span>📧 Gmail / Mail Plugin</span></button>
       <button type="button" class="adm-nav-btn" onclick="showTab('tabInbox', this)"><span>✉️ Contact &amp; Subscribers</span></button>
 
       <div class="adm-group">System</div>
@@ -309,9 +310,13 @@
           <div class="grid-2" style="margin:0">
             <form id="bannerUploadForm">
               <div class="field"><label>Choose Hero Image / Banner (JPG/PNG/WEBP, max 5MB) *</label><input id="bnrFile" type="file" accept="image/*" required></div>
+              <label class="check-item" style="margin-bottom:14px">
+                <input id="bnrReplacePrev" type="checkbox" checked>
+                <span>Replace previous hero banners (Show only this image on Home Page)</span>
+              </label>
               <div class="form-grid">
                 <div class="field"><label>Optional Overlay Title</label><input id="bnrTitle" placeholder="Leave blank for pure image"></div>
-                <div class="field"><label>Sort Order</label><input id="bnrOrder" type="number" value="1"></div>
+                <div class="field"><label>Sort Order</label><input id="bnrOrder" type="number" value="0"></div>
               </div>
               <div class="field"><label>Optional Overlay Description</label><input id="bnrDesc" placeholder="Leave blank for pure image"></div>
               <div class="form-grid">
@@ -361,6 +366,76 @@
             <form id="admReplyForm" style="padding:12px;border-top:1px solid var(--border);display:flex;gap:8px;background:rgba(5,11,24,0.9)">
               <input id="admReplyInput" placeholder="Write reply to customer..." style="flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:#0d172a;color:#fff">
               <button type="submit" class="btn btn-primary btn-sm">Reply →</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 7B: GMAIL / EMAIL PLUGIN (QUERY REPLY & BROADCAST UPDATES) -->
+      <section id="tabMailPlugin" class="adm-section">
+        <div class="grid-2" style="margin-top:0">
+          <!-- Left: Direct Query / Order Reply Email -->
+          <div class="form-panel">
+            <span class="pill" style="margin-bottom:8px">✉️ DIRECT QUERY / ORDER REPLY</span>
+            <h2 style="font-size:1.28rem;margin-bottom:6px">Send Query / Order Email to Customer</h2>
+            <p style="color:var(--muted);font-size:0.83rem;margin-bottom:14px">Reply directly to a customer's query or order update via your configured email plugin (<code>send-portal-mail</code>).</p>
+
+            <form id="queryReplyForm">
+              <div class="field">
+                <label>Quick Fill from Recent Order / Customer</label>
+                <select id="qrPresetSelect" onchange="applyQueryPreset()">
+                  <option value="">-- Select an order or customer (optional) --</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Customer Email Address *</label>
+                <input id="qrToEmail" type="email" required placeholder="customer@example.com">
+              </div>
+              <div class="field">
+                <label>Subject *</label>
+                <input id="qrSubject" required placeholder="e.g. Order #AC-123456 Status Update">
+              </div>
+              <div class="field">
+                <label>Message / Query Reply *</label>
+                <textarea id="qrMessage" rows="4" required placeholder="Write your response regarding their order or query..."></textarea>
+              </div>
+              <button id="qrSendBtn" class="btn btn-primary" type="submit" style="width:100%">Send Email Reply →</button>
+              <div id="qrStatus" class="alert"></div>
+            </form>
+          </div>
+
+          <!-- Right: Broadcast Updates to Subscribers & Members -->
+          <div class="form-panel">
+            <span class="pill" style="margin-bottom:8px">📣 BROADCAST UPDATE ENGINE</span>
+            <h2 style="font-size:1.28rem;margin-bottom:6px">Send New Update to Subscribers &amp; Members</h2>
+            <p style="color:var(--muted);font-size:0.83rem;margin-bottom:14px">Send new service alerts or announcements to selected subscribers, all subscribers, all registered members, or everyone at once.</p>
+
+            <form id="broadcastForm">
+              <div class="field">
+                <label>Audience Target *</label>
+                <select id="bcTarget" onchange="toggleSpecificSubPicker()">
+                  <option value="all_subscribers">All Subscribers</option>
+                  <option value="specific_subscribers">Specific Subscribers (Choose Below)</option>
+                  <option value="all_members">All Registered Members</option>
+                  <option value="everyone">All Subscribers + All Members (Everyone)</option>
+                </select>
+              </div>
+
+              <div id="specificSubPicker" class="field" style="display:none">
+                <label>Select Specific Subscribers</label>
+                <div id="bcSubCheckboxes" style="max-height:150px;overflow-y:auto;padding:8px;border-radius:10px;border:1px solid var(--border);background:rgba(5,11,24,0.85);display:grid;gap:6px"></div>
+              </div>
+
+              <div class="field">
+                <label>Update Subject *</label>
+                <input id="bcSubject" required placeholder="e.g. New Service Live: Voter PDF Without OTP!">
+              </div>
+              <div class="field">
+                <label>Update Message *</label>
+                <textarea id="bcMessage" rows="4" required placeholder="Write the new update message..."></textarea>
+              </div>
+              <button id="bcSendBtn" class="btn btn-primary" type="submit" style="width:100%">Send Broadcast Email →</button>
+              <div id="bcStatus" class="alert"></div>
             </form>
           </div>
         </div>
@@ -535,6 +610,8 @@
       renderAdminServicesGrid();
       renderCustomersTable();
       renderInboxAndSubs(contactRes.data || []);
+      populateQueryPresets();
+      renderMailPluginSubscribers();
       await loadNoticeAndTickerAdmin();
       await loadBannersAdmin();
       } catch (err) {
@@ -914,7 +991,7 @@
 
     // --- HERO BANNERS ---
     async function loadBannersAdmin() {
-      const { data, error } = await supabaseClient.from('site_home_banners').select('*').order('sort_order', { ascending: true });
+      const { data, error } = await supabaseClient.from('site_home_banners').select('*').order('sort_order', { ascending: true }).order('updated_at', { ascending: false });
       const box = document.getElementById('adminBannersList');
       if (error) {
         box.innerHTML = `<div class="alert show error" style="margin:0">${escHtml(error.message)}</div>`;
@@ -925,16 +1002,29 @@
         return;
       }
       box.innerHTML = data.map(b => `
-        <div style="display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;background:rgba(5,11,24,0.85);border:1px solid var(--border)">
-          <img src="${escHtml(b.image_url)}" style="width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--border)">
-          <div style="flex:1;min-width:0">
+        <div style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:rgba(5,11,24,0.85);border:1px solid ${b.is_active ? 'rgba(0,229,255,0.35)' : 'var(--border)'};flex-wrap:wrap">
+          <img src="${escHtml(b.image_url)}" style="width:62px;height:62px;object-fit:cover;border-radius:10px;border:1px solid var(--border)">
+          <div style="flex:1;min-width:130px">
             <strong>${escHtml(b.title || 'Pure Image Banner')}</strong>
-            <div style="font-size:0.76rem;color:var(--muted)">${b.is_active ? '🟢 Live on Home' : '⚪ Hidden'} • Order: ${b.sort_order}</div>
+            <div style="font-size:0.75rem;color:var(--muted)">${b.is_active ? '🟢 Live on Home' : '⚪ Hidden'} • Order: ${b.sort_order}</div>
           </div>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="toggleBannerActive('${b.id}', ${!b.is_active})">${b.is_active ? 'Hide' : 'Show'}</button>
-          <button type="button" class="btn btn-ghost btn-sm" style="color:#fca5a5" onclick="deleteBanner('${b.id}')">Delete</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn btn-primary btn-sm" onclick="setBannerAsMain('${b.id}')">⭐ Set Main</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="toggleBannerActive('${b.id}', ${!b.is_active})">${b.is_active ? 'Hide' : 'Show'}</button>
+            <button type="button" class="btn btn-ghost btn-sm" style="color:#fca5a5" onclick="deleteBanner('${b.id}')">Delete</button>
+          </div>
         </div>
       `).join('');
+    }
+
+    async function setBannerAsMain(id) {
+      const status = document.getElementById('bnrStatus');
+      status.className = 'alert show info'; status.textContent = 'Setting as primary Home Hero image...';
+      await supabaseClient.from('site_home_banners').update({ is_active: false }).neq('id', id);
+      const { error } = await supabaseClient.from('site_home_banners').update({ is_active: true, sort_order: 0, updated_at: new Date().toISOString() }).eq('id', id);
+      if (error) { showDbErrorWithSqlBtn(status, error.message); return; }
+      status.className = 'alert show success'; status.textContent = '✓ Updated! This image is now live on the Home Page.';
+      await loadBannersAdmin();
     }
 
     document.getElementById('bannerUploadForm').addEventListener('submit', async (e) => {
@@ -943,6 +1033,7 @@
       if (!file) return;
       const status = document.getElementById('bnrStatus');
       const btn = document.getElementById('bnrSaveBtn');
+      const replacePrev = document.getElementById('bnrReplacePrev')?.checked;
       btn.disabled = true;
       status.className = 'alert show info'; status.textContent = 'Uploading image to Home Hero Box...';
       try {
@@ -950,18 +1041,25 @@
         const { data, error } = await supabaseClient.storage.from('site-home-banners').upload(path, file, { contentType: file.type, upsert: false });
         if (error) { showDbErrorWithSqlBtn(status, error.message); return; }
         const url = supabaseClient.storage.from('site-home-banners').getPublicUrl(data.path).data.publicUrl;
+
+        if (replacePrev) {
+          await supabaseClient.from('site_home_banners').update({ is_active: false }).eq('is_active', true);
+        }
+
         const { error: insErr } = await supabaseClient.from('site_home_banners').insert({
           image_url: url,
           title: document.getElementById('bnrTitle').value.trim(),
           description: document.getElementById('bnrDesc').value.trim(),
           button_text: document.getElementById('bnrBtnText').value.trim(),
           button_url: document.getElementById('bnrBtnUrl').value.trim(),
-          sort_order: Number(document.getElementById('bnrOrder').value) || 1,
-          is_active: true
+          sort_order: replacePrev ? 0 : (Number(document.getElementById('bnrOrder').value) || 0),
+          is_active: true,
+          updated_at: new Date().toISOString()
         });
         if (insErr) { showDbErrorWithSqlBtn(status, insErr.message); return; }
         e.target.reset();
-        status.className = 'alert show success'; status.textContent = '✓ Published! Refresh the Home Page to see your new Hero Image.';
+        if (document.getElementById('bnrReplacePrev')) document.getElementById('bnrReplacePrev').checked = true;
+        status.className = 'alert show success'; status.textContent = '✓ Published! Your new Hero Banner is now LIVE on the Home Page.';
         await loadBannersAdmin();
       } finally {
         btn.disabled = false;
@@ -1110,6 +1208,126 @@
       const emails = allSubscribers.map(s => s.email).join(', ');
       navigator.clipboard.writeText(emails).then(() => alert('Copied ' + allSubscribers.length + ' emails!'));
     }
+
+    // --- GMAIL / EMAIL PLUGIN (QUERY REPLY & BROADCAST) ---
+    function populateQueryPresets() {
+      const sel = document.getElementById('qrPresetSelect');
+      if (!sel) return;
+      const opts = ['<option value="">-- Select an order or customer (optional) --</option>'];
+      allOrders.slice(0, 30).forEach(o => {
+        const prof = allProfiles.find(p => String(p.auth_id) === String(o.user_id));
+        const email = prof?.email || o.email || '';
+        if (email) {
+          opts.push(`<option value="${escHtml(email)}||Order ${escHtml(o.order_id)} (${escHtml(o.service)})">${escHtml(o.order_id)} — ${escHtml(o.customer_name || email)} (${escHtml(email)})</option>`);
+        }
+      });
+      allProfiles.forEach(p => {
+        if (p.email) {
+          opts.push(`<option value="${escHtml(p.email)}||Support Update for ${escHtml(p.name || p.email)}">Member: ${escHtml(p.name || 'Customer')} (${escHtml(p.email)})</option>`);
+        }
+      });
+      sel.innerHTML = opts.join('');
+    }
+
+    function applyQueryPreset() {
+      const val = document.getElementById('qrPresetSelect')?.value || '';
+      if (!val) return;
+      const [email, subj] = val.split('||');
+      if (email) document.getElementById('qrToEmail').value = email;
+      if (subj) document.getElementById('qrSubject').value = subj;
+    }
+
+    function renderMailPluginSubscribers() {
+      const box = document.getElementById('bcSubCheckboxes');
+      if (!box) return;
+      if (!allSubscribers.length) {
+        box.innerHTML = '<span style="color:var(--muted);font-size:0.82rem">No subscribers found yet.</span>';
+        return;
+      }
+      box.innerHTML = allSubscribers.map(s => `
+        <label class="check-item" style="padding:6px 10px">
+          <input type="checkbox" class="bc-sub-chk" value="${escHtml(s.email)}">
+          <span>${escHtml(s.email)}</span>
+        </label>
+      `).join('');
+    }
+
+    function toggleSpecificSubPicker() {
+      const t = document.getElementById('bcTarget')?.value;
+      const picker = document.getElementById('specificSubPicker');
+      if (picker) picker.style.display = t === 'specific_subscribers' ? 'block' : 'none';
+    }
+
+    document.getElementById('queryReplyForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const toEmail = document.getElementById('qrToEmail').value.trim().toLowerCase();
+      const subject = document.getElementById('qrSubject').value.trim();
+      const message = document.getElementById('qrMessage').value.trim();
+      const status = document.getElementById('qrStatus');
+      const btn = document.getElementById('qrSendBtn');
+      btn.disabled = true;
+      status.className = 'alert show info';
+      status.textContent = 'Sending email via mail plugin...';
+      try {
+        const { data, error } = await supabaseClient.functions.invoke('send-portal-mail', {
+          body: { action: 'query_reply', to_email: toEmail, subject, message }
+        });
+        if (error || !data?.success) {
+          status.className = 'alert show error';
+          status.textContent = data?.message || error?.message || 'Could not send email. Deploy send-portal-mail & set RESEND_API_KEY.';
+          return;
+        }
+        status.className = 'alert show success';
+        status.textContent = '✓ ' + (data.message || 'Email sent successfully!');
+        e.target.reset();
+      } catch (err) {
+        status.className = 'alert show error';
+        status.textContent = 'Edge Function error: ' + (err.message || err) + '. Deploy supabase/functions/send-portal-mail in Supabase.';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('broadcastForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const target = document.getElementById('bcTarget').value;
+      const subject = document.getElementById('bcSubject').value.trim();
+      const message = document.getElementById('bcMessage').value.trim();
+      const status = document.getElementById('bcStatus');
+      const btn = document.getElementById('bcSendBtn');
+      const emails = target === 'specific_subscribers'
+        ? [...document.querySelectorAll('.bc-sub-chk:checked')].map(c => c.value)
+        : [];
+
+      if (target === 'specific_subscribers' && !emails.length) {
+        status.className = 'alert show error';
+        status.textContent = 'Please tick at least one subscriber.';
+        return;
+      }
+
+      btn.disabled = true;
+      status.className = 'alert show info';
+      status.textContent = 'Sending broadcast emails...';
+      try {
+        const { data, error } = await supabaseClient.functions.invoke('send-portal-mail', {
+          body: { action: 'broadcast', target, emails, subject, message }
+        });
+        if (error || !data?.success) {
+          status.className = 'alert show error';
+          status.textContent = data?.message || error?.message || 'Could not send broadcast. Deploy send-portal-mail & set RESEND_API_KEY.';
+          return;
+        }
+        status.className = 'alert show success';
+        status.textContent = '✓ ' + (data.message || 'Broadcast sent!');
+        e.target.reset();
+        toggleSpecificSubPicker();
+      } catch (err) {
+        status.className = 'alert show error';
+        status.textContent = 'Edge Function error: ' + (err.message || err) + '. Deploy supabase/functions/send-portal-mail in Supabase.';
+      } finally {
+        btn.disabled = false;
+      }
+    });
 
     // --- WALK-IN ORDER ---
     document.getElementById('walkinForm').addEventListener('submit', async (e) => {
