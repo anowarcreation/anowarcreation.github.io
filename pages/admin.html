@@ -101,6 +101,10 @@
   <div class="adm-shell">
     <!-- Admin Sidebar -->
     <aside id="admSidebar" class="adm-side">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <span style="font-size:0.72rem;font-weight:800;color:var(--cyan);letter-spacing:0.8px">ADMIN MENU</span>
+        <button id="closeAdmSideBtn" type="button" class="mobile-nav-close-btn" onclick="document.getElementById('admSidebar').classList.remove('open')" aria-label="Close Menu">✕ Close</button>
+      </div>
       <div class="brand" style="margin-bottom:12px">
         <img src="../assets/anowar-logo.webp" alt="Logo" style="width:42px;height:42px">
         <div>
@@ -136,7 +140,7 @@
     <main class="adm-main">
       <div class="adm-top">
         <div style="display:flex;align-items:center;gap:10px">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('admSidebar').classList.toggle('open')">☰ Menu</button>
+          <button type="button" data-adm-toggle="1" class="btn btn-ghost btn-sm" onclick="document.getElementById('admSidebar').classList.toggle('open')">☰ Menu</button>
           <div>
             <h1 style="font-family:'Space Grotesk',sans-serif;font-size:1.5rem">Anowar Creation Command Center</h1>
             <p id="adminEmailLabel" style="color:var(--muted);font-size:0.82rem">Verifying administrator...</p>
@@ -683,6 +687,11 @@
           const url = await signedStorageUrl('pdf-orders', o.file_path);
           if (url) custFileLink = `<div style="margin-top:6px"><a href="${url}" target="_blank" style="color:var(--cyan);font-weight:700">📄 Open Customer PDF ↗</a></div>`;
         }
+        const proofMatch = String(o.requirement || '').match(/\[PayProof:\s*([^\]]+)\]/);
+        if (proofMatch && proofMatch[1]) {
+          const pUrl = await signedStorageUrl('pdf-orders', proofMatch[1].trim());
+          if (pUrl) custFileLink += `<div style="margin-top:4px"><a href="${pUrl}" target="_blank" style="color:#fcd34d;font-weight:700">💳 View Payment Proof ↗</a></div>`;
+        }
         let resFileLink = '';
         if (o.result_file_path) {
           const rUrl = await signedStorageUrl('service-results', o.result_file_path);
@@ -694,8 +703,14 @@
             <td><strong>${oid}</strong><div style="font-size:0.72rem;color:var(--muted)">${o.created_at ? new Date(o.created_at).toLocaleDateString('en-IN') : ''}</div></td>
             <td><strong>${escHtml(o.customer_name || '—')}</strong><div style="font-size:0.78rem;color:var(--cyan)">${escHtml(o.phone || '—')}</div></td>
             <td><span class="pill" style="font-size:0.72rem">${escHtml(o.service)}</span></td>
-            <td style="max-width:240px">${escHtml(String(o.requirement || '').split('AFP_HTML:')[0])}${custFileLink}</td>
-            <td><strong>₹${Number(o.amount) || 0}</strong><div style="font-size:0.75rem;color:var(--muted)">${escHtml(o.payment_method || 'N/A')}</div></td>
+            <td style="max-width:240px">${escHtml(String(o.requirement || '').split('AFP_HTML:')[0].replace(/\[PayProof:[^\]]+\]/g, ''))}${custFileLink}</td>
+            <td>
+              <strong>₹${Number(o.amount) || 0}</strong>
+              <div style="font-size:0.75rem;color:var(--muted)">${escHtml(o.payment_method || 'N/A')}</div>
+              ${/paid/i.test(String(o.payment_method || ''))
+                ? '<span style="display:inline-block;margin-top:4px;padding:2px 7px;border-radius:99px;background:rgba(16,185,129,0.16);color:#6ee7b7;font-size:0.7rem;font-weight:800">✓ PAID</span>'
+                : `<button type="button" class="btn btn-ghost btn-sm" style="margin-top:5px;padding:4px 8px;font-size:0.7rem;color:#6ee7b7" onclick="markOrderPaid('${oid}', '${escHtml(o.payment_method || 'UPI')}')">✓ Mark Paid</button>`}
+            </td>
             <td>
               <select class="mini-select" onchange="changeOrderStatus('${oid}', this.value)">
                 ${STATUS_LIST.map(s => `<option value="${s}" ${s === curSt ? 'selected' : ''}>${s}</option>`).join('')}
@@ -738,6 +753,13 @@
       await reloadAllData();
     }
 
+    async function markOrderPaid(orderId, curMethod) {
+      const updated = curMethod.includes('Paid') ? curMethod : (curMethod + ' (Paid Verified)');
+      const { error } = await supabaseClient.from('orders').update({ payment_method: updated }).eq('order_id', orderId);
+      if (error) return alert('Error: ' + error.message);
+      await reloadAllData();
+    }
+
     async function saveNote(orderId) {
       const val = document.getElementById('note_' + orderId)?.value?.trim() || '';
       const { error } = await supabaseClient.from('orders').update({ admin_note: val }).eq('order_id', orderId);
@@ -762,7 +784,7 @@
       const headers = ['Order ID', 'Customer', 'Phone', 'Service', 'Amount', 'Payment', 'Status', 'Date', 'Requirement'];
       const lines = [headers.join(',')];
       allOrders.forEach(o => {
-        const cleanReq = String(o.requirement || '').split('AFP_HTML:')[0].replace(/[\r\n,]+/g, ' ').trim();
+        const cleanReq = String(o.requirement || '').split('AFP_HTML:')[0].replace(/\[PayProof:[^\]]+\]/g, '').replace(/[\r\n,]+/g, ' ').trim();
         lines.push([o.order_id, o.customer_name, o.phone, o.service, o.amount, o.payment_method, o.status, o.created_at, cleanReq].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
       });
       const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });

@@ -103,6 +103,10 @@
   <div class="portal-shell">
     <!-- Left Sidebar (Categorized History + Account Controls) -->
     <aside id="portalSidebar" class="portal-sidebar">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <span style="font-size:0.72rem;font-weight:800;color:var(--cyan);letter-spacing:0.8px">PORTAL MENU</span>
+        <button id="closePortalSideBtn" type="button" class="mobile-nav-close-btn" onclick="document.getElementById('portalSidebar').classList.remove('open')" aria-label="Close Menu">✕ Close</button>
+      </div>
       <a class="brand" href="../index.html" style="margin-bottom:10px">
         <img src="../assets/anowar-logo.webp" alt="Logo" style="width:40px;height:40px">
         <div>
@@ -144,7 +148,7 @@
       <!-- Top Utility Bar -->
       <div class="top-utility-bar">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('portalSidebar').classList.toggle('open')">☰ Menu</button>
+          <button type="button" data-side-toggle="1" class="btn btn-ghost btn-sm" onclick="document.getElementById('portalSidebar').classList.toggle('open')">☰ Menu</button>
           <a class="btn btn-ghost btn-sm" href="../index.html">← Back to Home</a>
           <span class="util-chip" id="liveClock">🕒 --:--:--</span>
           <span class="util-chip">📞 Helpline: <strong style="color:var(--cyan)">anowarali0499@gmail.com</strong></span>
@@ -236,6 +240,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../config/supabase.js"></script>
   <script src="../js/portal-core.js"></script>
+  <script src="../js/site-upgrades.js"></script>
   <script src="../js/services-catalog.js"></script>
   <script>
     let currentUser = null;

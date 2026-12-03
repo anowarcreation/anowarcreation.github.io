@@ -479,3 +479,30 @@ button { cursor: pointer; }
   .nav-links.open { display: flex; }
   .nav-inner { flex-wrap: wrap; }
 }
+
+
+.mobile-nav-close-row { display: none; }
+.mobile-nav-close-btn {
+  background: rgba(239, 68, 68, 0.16);
+  border: 1px solid rgba(239, 68, 68, 0.42);
+  color: #fca5a5;
+  border-radius: 10px;
+  padding: 5px 12px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.mobile-nav-close-btn:hover {
+  background: rgba(239, 68, 68, 0.28);
+  color: #fff;
+}
+@media (max-width: 920px) {
+  .mobile-nav-close-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  }
+}

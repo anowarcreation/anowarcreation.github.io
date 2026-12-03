@@ -9,10 +9,55 @@
     }[ch]));
   };
 
-  window.toggleMobileNav = function () {
+  window.closeMobileNav = function () {
     const nav = document.getElementById('mainNav');
-    if (nav) nav.classList.toggle('open');
+    if (nav) nav.classList.remove('open');
+    document.querySelectorAll('.mobile-toggle').forEach(btn => {
+      btn.textContent = '☰';
+      btn.setAttribute('aria-expanded', 'false');
+    });
   };
+
+  window.toggleMobileNav = function (forceState) {
+    const nav = document.getElementById('mainNav');
+    if (!nav) return;
+    const willOpen = typeof forceState === 'boolean' ? forceState : !nav.classList.contains('open');
+    nav.classList.toggle('open', willOpen);
+    document.querySelectorAll('.mobile-toggle').forEach(btn => {
+      btn.textContent = willOpen ? '✕' : '☰';
+      btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const nav = document.getElementById('mainNav');
+    if (nav && !nav.querySelector('.mobile-nav-close-row')) {
+      const topRow = document.createElement('div');
+      topRow.className = 'mobile-nav-close-row';
+      topRow.innerHTML = `<span style="font-size:0.75rem;font-weight:800;letter-spacing:0.8px;color:var(--cyan);text-transform:uppercase;">Menu</span><button type="button" class="mobile-nav-close-btn" onclick="closeMobileNav()" aria-label="Close Menu">✕ Close</button>`;
+      nav.prepend(topRow);
+    }
+    document.addEventListener('click', (e) => {
+      const navEl = document.getElementById('mainNav');
+      if (navEl && navEl.classList.contains('open')) {
+        if (!navEl.contains(e.target) && !e.target.closest('.mobile-toggle')) {
+          closeMobileNav();
+        }
+      }
+      const pSide = document.getElementById('portalSidebar');
+      if (pSide && pSide.classList.contains('open')) {
+        if (!pSide.contains(e.target) && !e.target.closest('[data-side-toggle]')) {
+          pSide.classList.remove('open');
+        }
+      }
+      const aSide = document.getElementById('admSidebar');
+      if (aSide && aSide.classList.contains('open')) {
+        if (!aSide.contains(e.target) && !e.target.closest('[data-adm-toggle]')) {
+          aSide.classList.remove('open');
+        }
+      }
+    });
+  });
 
   window.openModal = function (id) {
     const el = document.getElementById(id);
