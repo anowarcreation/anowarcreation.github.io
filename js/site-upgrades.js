@@ -39,9 +39,9 @@
       payeeName = localStorage.getItem(UPI_PAYEE_KEY) || 'Anowar Creation';
     } catch (_) {}
     return {
-      upiId: upiId || DEFAULT_UPI_ID,
-      qrImgUrl: qrImgUrl || '',
-      payeeName: payeeName || 'Anowar Creation'
+      upiId: (upiId || DEFAULT_UPI_ID).trim(),
+      qrImgUrl: (qrImgUrl || '').trim(),
+      payeeName: (payeeName || 'Anowar Creation').trim()
     };
   };
 
@@ -281,7 +281,7 @@
     const bannerEl = document.getElementById(`${prefix}_timerBanner`);
     if (!timerEl) return;
     if (activeCountdowns[prefix]) clearInterval(activeCountdowns[prefix]);
-    let remaining = 5 * 60; // 5 minutes in seconds
+    let remaining = 5 * 60;
     if (bannerEl) bannerEl.style.display = 'flex';
     const renderTick = () => {
       const m = String(Math.floor(remaining / 60)).padStart(2, '0');
@@ -290,10 +290,6 @@
       if (remaining <= 0) {
         clearInterval(activeCountdowns[prefix]);
         timerEl.textContent = '00:00';
-        const qrBox = document.getElementById(`${prefix}_qrBox`);
-        if (qrBox) {
-          qrBox.insertAdjacentHTML('afterbegin', '<div style="color:#fca5a5;font-size:0.8rem;margin-bottom:8px;">⚠️ Session expired. <button type="button" class="btn btn-ghost btn-sm" onclick="window.acStartPaymentCountdown('' + prefix + '');window.acUpdatePaymentQrAmount('' + prefix + '')">↻ Regenerate QR</button></div>');
-        }
       }
       remaining -= 1;
     };
@@ -301,7 +297,6 @@
     activeCountdowns[prefix] = setInterval(renderTick, 1000);
   };
 
-  // Renders QR with UPI ID prominently written on top + amount-specific QR + Pay via UPI button below
   window.acRenderUpiQr = function (containerId, upiId, payeeName, amount, orderNote, customQrImg) {
     const box = document.getElementById(containerId);
     if (!box) return;
@@ -327,7 +322,6 @@
     `;
   };
 
-  // Injects unified Payment Selector + 5-min Countdown + QR (with UPI ID on top + Pay via UPI below) + UTR + Screenshot upload
   window.acAttachPaymentBlock = async function (targetId, opts = {}) {
     const host = document.getElementById(targetId);
     if (!host) return;
