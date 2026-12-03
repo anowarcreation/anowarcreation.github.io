@@ -383,16 +383,17 @@
       return;
     }
 
+    const lockedAmParam = amt > 0 ? `&am=${amt.toFixed(2)}` : '';
     const upiUri = cleanUpi
-      ? `upi://pay?pa=${encodeURIComponent(cleanUpi)}&pn=${encodeURIComponent(cleanPayee)}${amt > 0 ? `&am=${amt.toFixed(2)}` : ''}&cu=INR&tn=${encodeURIComponent(orderNote || 'Anowar Creation Order')}`
+      ? `upi://pay?pa=${encodeURIComponent(cleanUpi)}&pn=${encodeURIComponent(cleanPayee)}${lockedAmParam}&cu=INR&tn=${encodeURIComponent(orderNote || 'Anowar Creation Order')}`
       : '';
     const qrSrc = cleanCustomQr || `https://api.qrserver.com/v1/create-qr-code/?size=230x230&data=${encodeURIComponent(upiUri)}`;
 
     box.innerHTML = `
       <div class="ac-qr-card">
         <div class="ac-upi-top-label">UPI ID: ${cleanUpi || 'Configured QR'}</div>
-        <div style="font-size:0.92rem;font-weight:800;color:#00e5ff;margin-bottom:4px;">
-          ${amt > 0 ? `💰 Pay Exact Amount: ₹${amt}` : '📱 Scan & Pay via Any UPI App'}
+        <div style="font-size:0.94rem;font-weight:900;color:#00e5ff;margin-bottom:4px;">
+          ${amt > 0 ? `💰 Service Charge: ₹${amt} <span style="display:inline-block;padding:2px 8px;border-radius:99px;background:rgba(16,185,129,0.16);color:#6ee7b7;font-size:0.72rem;margin-left:4px;">🔒 Fixed Amount</span>` : '📱 Scan & Pay via Any UPI App'}
         </div>
         <img src="${qrSrc}" alt="UPI QR Code" onerror="this.src='https://api.qrserver.com/v1/create-qr-code/?size=230x230&data=${encodeURIComponent(upiUri)}'">
         <div style="font-size:0.78rem;opacity:0.85;">Payee: <strong>${cleanPayee}</strong></div>
@@ -528,8 +529,19 @@
     const prefix = opts.prefix || 'svcPay';
     const cfg = await window.acFetchLiveUpiConfig();
 
+    const initAmt = Math.max(0, Number(opts.amount) || 0);
+    const initNote = opts.note || 'Anowar Creation Service';
     host.innerHTML = `
       <div class="ac-pay-panel" id="${prefix}_panel">
+        <div id="${prefix}_chargeSummaryCard" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;border-radius:12px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.38);margin-bottom:14px;">
+          <div>
+            <div style="font-size:0.74rem;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;color:#6ee7b7;">💰 Total Service Charge</div>
+            <div id="${prefix}_chargeSrvLabel" style="font-size:0.84rem;opacity:0.9;">${initNote}</div>
+          </div>
+          <div id="${prefix}_chargeAmtDisplay" style="font-family:'Space Grotesk',sans-serif;font-size:1.35rem;font-weight:900;color:#10b981;">
+            ${initAmt > 0 ? '₹' + initAmt : '₹0 (Free)'}
+          </div>
+        </div>
         <div class="field" style="margin-bottom:10px;">
           <label>💳 Payment Option *</label>
           <select id="${prefix}_method" onchange="window._acPayMethodChanged('${prefix}')">
@@ -626,8 +638,23 @@
     const upiId = (cfg.upiId || host.dataset.upiId || '').trim();
     const qrImg = (cfg.qrImgUrl || host.dataset.qrImg || '').trim();
     const payee = cfg.payeeName || host.dataset.payee || 'Anowar Creation';
-    const amt = Number(host.dataset.amount) || 0;
+    const amt = Math.max(0, Number(host.dataset.amount) || 0);
     const note = host.dataset.note || 'Anowar Creation Service';
+    const amtDisp = document.getElementById(`${prefix}_chargeAmtDisplay`);
+    const srvDisp = document.getElementById(`${prefix}_chargeSrvLabel`);
+    if (amtDisp) amtDisp.textContent = amt > 0 ? `₹${amt}` : '₹0 (Free)';
+    if (srvDisp) srvDisp.textContent = note;
+
+    const form = host.closest('form');
+    const subBtn = form?.querySelector('button[type="submit"]');
+    if (subBtn) {
+      if (!subBtn.dataset.origLabel) subBtn.dataset.origLabel = subBtn.textContent.trim();
+      const baseLbl = subBtn.dataset.origLabel.replace(/\s*\(Service Charge:.*?\)/g, '').replace(/→$/, '').trim();
+      subBtn.textContent = amt > 0
+        ? `${baseLbl} (Service Charge: ₹${amt}) →`
+        : `${baseLbl} (Free / ₹0) →`;
+    }
+
     window.acRenderUpiQr(`${prefix}_qrBox`, upiId, payee, amt, note, qrImg);
     window.acRefreshAppIntentLink(prefix);
   };
@@ -793,6 +820,85 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => { window.acEnforceGlobalServicePause().catch(() => {}); }, 250);
+  });
+
+
+  window.acAutoSyncServiceChargeOnPage = async function () {
+    if (!/\/services\//i.test(window.location.pathname)) return;
+    if (/\/services\/pdf-print\//i.test(window.location.pathname)) return;
+    if (typeof window.getMergedServices !== 'function') return;
+
+    try {
+      const all = await window.getMergedServices();
+      const qsKey = new URLSearchParams(window.location.search).get('key');
+      let matched = null;
+
+      if (qsKey) {
+        matched = all.find(s => s.service_key === qsKey);
+      }
+      if (!matched) {
+        const path = window.location.pathname.toLowerCase();
+        const modeParam = (new URLSearchParams(window.location.search).get('mode') || '').toLowerCase();
+        if (path.includes('/services/dl/')) matched = all.find(s => s.service_key === 'dl-pdf');
+        else if (path.includes('/services/rc/')) matched = all.find(s => s.service_key === 'rc-pdf');
+        else if (path.includes('/services/pan/')) {
+          if (modeParam.includes('pdf')) matched = all.find(s => s.service_key === 'pan-pdf');
+          else if (modeParam.includes('finder')) matched = all.find(s => s.service_key === 'aadhaar-to-pan');
+          else if (modeParam.includes('link')) matched = all.find(s => s.service_key === 'pan-aadhaar-link');
+          else if (modeParam.includes('status')) matched = all.find(s => s.service_key === 'pan-details');
+          else matched = all.find(s => s.service_key === 'pan-card-services');
+        } else if (path.includes('/services/voter/')) {
+          if (modeParam.includes('emergency')) matched = all.find(s => s.service_key === 'emergency-voter-link');
+          else if (modeParam.includes('mobile')) matched = all.find(s => s.service_key === 'voter-mobile-link');
+          else if (modeParam.includes('status')) matched = all.find(s => s.service_key === 'voter-status');
+          else if (modeParam.includes('correction')) matched = all.find(s => s.service_key === 'voter-new-correction');
+          else matched = all.find(s => s.service_key === 'voter-pdf');
+        } else if (path.includes('/services/scholarship/')) matched = all.find(s => s.service_key === 'scholarship');
+      }
+
+      if (matched) {
+        const charge = Number(matched.price) || 0;
+        window._acCurrentSrvPrice = charge;
+        document.querySelectorAll('.ac-pay-panel').forEach(panel => {
+          const prefix = panel.id.replace('_panel', '');
+          window.acUpdatePaymentQrAmount(prefix, charge, matched.name);
+        });
+      }
+    } catch (_) {}
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => { window.acAutoSyncServiceChargeOnPage().catch(() => {}); }, 300);
+  });
+
+
+  document.addEventListener('change', async (e) => {
+    const id = e.target?.id;
+    if (id !== 'voterType' && id !== 'panType') return;
+    if (typeof window.getMergedServices !== 'function') return;
+    const val = (e.target.value || '').toLowerCase();
+    const all = await window.getMergedServices().catch(() => []);
+    let m = null;
+    if (id === 'voterType') {
+      if (val.includes('emergency')) m = all.find(s => s.service_key === 'emergency-voter-link');
+      else if (val.includes('mobile')) m = all.find(s => s.service_key === 'voter-mobile-link');
+      else if (val.includes('status')) m = all.find(s => s.service_key === 'voter-status');
+      else if (val.includes('correction') || val.includes('new')) m = all.find(s => s.service_key === 'voter-new-correction');
+      else m = all.find(s => s.service_key === 'voter-pdf');
+    } else if (id === 'panType') {
+      if (val.includes('pdf')) m = all.find(s => s.service_key === 'pan-pdf');
+      else if (val.includes('finder')) m = all.find(s => s.service_key === 'aadhaar-to-pan');
+      else if (val.includes('link')) m = all.find(s => s.service_key === 'pan-aadhaar-link');
+      else if (val.includes('status')) m = all.find(s => s.service_key === 'pan-details');
+      else m = all.find(s => s.service_key === 'pan-card-services');
+    }
+    if (m) {
+      const ch = Number(m.price) || 0;
+      window._acCurrentSrvPrice = ch;
+      document.querySelectorAll('.ac-pay-panel').forEach(p => {
+        window.acUpdatePaymentQrAmount(p.id.replace('_panel', ''), ch, m.name);
+      });
+    }
   });
 
 })();
