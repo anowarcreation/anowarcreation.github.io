@@ -145,6 +145,7 @@
           customerName: name,
           phone,
           amount: Number(activeService.price) || 0,
+          status: payInfo.orderStatus || "Application Submitted",
           paymentMethod: payInfo.paymentMethod,
           requirement: (parts.join(' | ') || activeService.name) + proofNote
         });
@@ -157,5 +158,6 @@
       } finally { btn.disabled = false; }
     });
   </script>
+<script>document.addEventListener("change",e=>{if(e.target&&e.target.id&&e.target.id.endsWith("_method")&&e.target.value==="Online UPI"){window._acUserSelectedOnline=true;}});</script>
 </body>
 </html>

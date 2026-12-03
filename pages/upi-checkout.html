@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UPI QR Payment &amp; UTR Verification | Anowar Creation</title>
+  <link rel="icon" type="image/webp" href="../assets/anowar-logo.webp">
+  <link rel="stylesheet" href="../css/modern-ui.css">
+  <style>
+    .pay-page-wrap { max-width: 640px; margin: 26px auto 60px; }
+    .timer-pill {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 16px; border-radius: 14px;
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.18), rgba(239, 68, 68, 0.18));
+      border: 1px solid rgba(245, 158, 11, 0.45); color: #fde68a; font-weight: 800;
+      margin-bottom: 16px;
+    }
+    .timer-digits {
+      font-family: 'Space Grotesk', monospace; font-size: 1.15rem;
+      padding: 4px 12px; border-radius: 10px; background: rgba(0,0,0,0.4); color: #fff;
+    }
+    .qr-showcase {
+      text-align: center; padding: 20px; border-radius: 18px;
+      background: rgba(5, 12, 28, 0.94); border: 1.5px dashed rgba(0, 229, 255, 0.45);
+      margin-bottom: 18px;
+    }
+    .upi-top-badge {
+      display: inline-block; padding: 6px 14px; border-radius: 999px;
+      background: rgba(0, 229, 255, 0.15); border: 1px solid rgba(0, 229, 255, 0.38);
+      color: #67e8f9; font-weight: 800; font-size: 0.9rem; margin-bottom: 8px; user-select: all;
+    }
+    .qr-showcase img {
+      width: 224px; height: 224px; background: #fff; padding: 10px;
+      border-radius: 14px; margin: 10px auto; display: block; object-fit: contain;
+    }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="brand" href="../pages/dashboard.html">
+        <img src="../assets/anowar-logo.webp" alt="Logo">
+        <div>
+          <div class="brand-title">ANOWAR <span>CREATION</span></div>
+          <span class="brand-sub">💳 SECURE UPI CHECKOUT</span>
+        </div>
+      </a>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="window.close()">✕ Close Window</button>
+    </div>
+  </header>
+
+  <main class="container pay-page-wrap">
+    <section class="form-panel">
+      <div class="timer-pill">
+        <span>⏱️ Complete UPI Payment Within</span>
+        <span id="checkoutTimer" class="timer-digits">05:00</span>
+      </div>
+
+      <div style="text-align:center;margin-bottom:12px;">
+        <span class="pill" id="coServiceBadge">Service Order</span>
+        <h1 style="font-family:'Space Grotesk',sans-serif;font-size:1.65rem;margin-top:8px;">Pay <span id="coAmountText" style="color:#10b981;">₹0</span></h1>
+      </div>
+
+      <div id="coQrBox" class="qr-showcase"></div>
+
+      <form id="coProofForm">
+        <div class="field">
+          <label>Enter UTR / Transaction No. *</label>
+          <input id="coUtrInput" placeholder="e.g. 432198765432" required>
+        </div>
+        <div class="field">
+          <label>Or Upload Payment Screenshot (Optional if UTR entered, or attach both)</label>
+          <input id="coSsInput" type="file" accept="image/png,image/jpeg,image/webp">
+          <div id="coSsPreview" style="margin-top:8px;"></div>
+        </div>
+        <button id="coSubmitBtn" type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">
+          ✓ Confirm Payment &amp; Return to Form →
+        </button>
+      </form>
+      <div id="coMsg" class="alert"></div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../config/supabase.js"></script>
+  <script src="../js/portal-core.js"></script>
+  <script src="../js/site-upgrades.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const channelId = params.get('channel') || 'ac_pay_session';
+    const serviceLabel = params.get('service') || 'Anowar Creation Service';
+    const amountNum = Math.max(0, Number(params.get('amount') || 0));
+
+    document.getElementById('coServiceBadge').textContent = serviceLabel;
+    document.getElementById('coAmountText').textContent = '₹' + amountNum;
+
+    let uploadedProofPath = '';
+
+    (async () => {
+      const cfg = await window.acFetchLiveUpiConfig();
+      const upiId = cfg.upiId || 'anowarali0499@ptyes';
+      const payee = cfg.payeeName || 'Anowar Creation';
+      const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payee)}${amountNum > 0 ? `&am=${amountNum.toFixed(2)}` : ''}&cu=INR&tn=${encodeURIComponent(serviceLabel)}`;
+      const qrSrc = cfg.qrImgUrl || `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(upiUri)}`;
+
+      document.getElementById('coQrBox').innerHTML = `
+        <div class="upi-top-badge">UPI ID: ${escHtml(upiId)}</div>
+        <div style="font-size:0.88rem;font-weight:800;color:var(--cyan);">📱 Scan QR or Tap Below to Pay ${amountNum > 0 ? '₹' + amountNum : ''}</div>
+        <img src="${escHtml(qrSrc)}" alt="UPI QR Code" onerror="this.src='https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(upiUri)}'">
+        <div style="font-size:0.8rem;opacity:0.85;margin-bottom:10px;">Payee: <strong>${escHtml(payee)}</strong></div>
+        <a class="btn btn-primary" href="${upiUri}" style="width:100%;max-width:300px;">⚡ ${amountNum > 0 ? `Pay ₹${amountNum} via UPI App` : 'Pay via UPI App'} →</a>
+      `;
+    })();
+
+    // 5-minute countdown timer
+    let secLeft = 300;
+    const tEl = document.getElementById('checkoutTimer');
+    const iv = setInterval(() => {
+      secLeft -= 1;
+      if (secLeft <= 0) {
+        clearInterval(iv);
+        tEl.textContent = '00:00';
+        return;
+      }
+      const m = String(Math.floor(secLeft / 60)).padStart(2, '0');
+      const s = String(secLeft % 60).padStart(2, '0');
+      tEl.textContent = `${m}:${s}`;
+    }, 1000);
+
+    document.getElementById('coSsInput').addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById('coSsPreview').innerHTML = `<img src="${reader.result}" style="max-width:180px;border-radius:10px;border:1px solid var(--border)">`;
+      };
+      reader.readAsDataURL(f);
+      if (window.supabaseClient) {
+        const { data: uData } = await supabaseClient.auth.getUser().catch(() => ({}));
+        const uid = uData?.user?.id || 'guest';
+        const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const path = `${uid}/payment-proofs/${Date.now()}-${safeName}`;
+        const { error } = await supabaseClient.storage.from('pdf-orders').upload(path, f, { contentType: f.type, upsert: true });
+        if (!error) uploadedProofPath = path;
+      }
+    });
+
+    document.getElementById('coProofForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const utr = document.getElementById('coUtrInput').value.trim();
+      const hasSs = !!document.getElementById('coSsInput').files?.[0];
+      const msg = document.getElementById('coMsg');
+      if (!utr && !hasSs) {
+        msg.className = 'alert show error';
+        msg.textContent = 'UTR / Transaction No. অথবা Payment Screenshot অবশ্যই দিতে হবে।';
+        return;
+      }
+      const payload = {
+        channelId,
+        utr,
+        proofPath: uploadedProofPath,
+        hasSs,
+        verifiedAt: Date.now()
+      };
+      try { localStorage.setItem(channelId, JSON.stringify(payload)); } catch (_) {}
+      try {
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage({ type: 'AC_UPI_PAID', payload }, '*');
+        }
+      } catch (_) {}
+      msg.className = 'alert show success';
+      msg.innerHTML = '✓ Payment details saved! Returning to service form...';
+      setTimeout(() => {
+        if (window.opener && !window.opener.closed) window.close();
+        else history.back();
+      }, 600);
+    });
+  </script>
+</body>
+</html>

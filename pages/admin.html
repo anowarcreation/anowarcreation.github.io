@@ -556,6 +556,50 @@
     </div>
   </div>
 
+  
+  <!-- Edit Existing Service Modal -->
+  <div id="editServiceModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('editServiceModal')">
+    <div class="modal-card" style="width:min(540px,100%)">
+      <button class="modal-close" type="button" onclick="closeModal('editServiceModal')">✕</button>
+      <h2 style="font-size:1.4rem;margin-bottom:12px">✏️ Edit Service Details &amp; Pricing</h2>
+      <form id="editSrvForm">
+        <input type="hidden" id="esKey">
+        <div class="form-grid">
+          <div class="field"><label>Service Name *</label><input id="esName" required></div>
+          <div class="field"><label>Short Subtitle *</label><input id="esSub" required></div>
+        </div>
+        <div class="form-grid">
+          <div class="field"><label>Category *</label><select id="esCat"></select></div>
+          <div class="field"><label>Card Accent Color</label><select id="esAccent"><option value="cyan">Cyan</option><option value="emerald">Emerald Green</option><option value="amber">Amber Gold</option><option value="violet">Violet</option><option value="pink">Pink</option><option value="blue">Royal Blue</option></select></div>
+        </div>
+        <div class="form-grid">
+          <div class="field"><label>Icon Emoji *</label><input id="esIcon" required></div>
+          <div class="field"><label>Price (₹)</label><input id="esPrice" type="number" min="0" step="0.01"></div>
+        </div>
+        
+        <div class="form-grid">
+          <div class="field"><label>Form Field Style</label>
+            <select id="nsFieldStyle" onchange="document.getElementById('nsDropdownOptsWrap').style.display=this.value==='select'?'block':'none'">
+              <option value="text">Text Input Box</option>
+              <option value="select">Dropdown Select Menu</option>
+              <option value="number">Number Input Box</option>
+              <option value="date">Date Picker</option>
+              <option value="file">File / Document Upload</option>
+            </select>
+          </div>
+          <div class="field"><label>Field Label</label><input id="nsFieldLabel" placeholder="e.g. Select Option / Upload File"></div>
+        </div>
+        <div id="nsDropdownOptsWrap" class="field" style="display:none">
+          <label>Dropdown Options (comma separated)</label>
+          <input id="nsDropdownOpts" placeholder="Option 1, Option 2, Option 3">
+        </div>
+    
+        <div class="field"><label>Description *</label><textarea id="esDesc" rows="2" required></textarea></div>
+        <button class="btn btn-primary" type="submit" style="width:100%">💾 Save Service Changes →</button>
+      </form>
+    </div>
+  </div>
+    
   <!-- Add New Service Modal -->
   <div id="addServiceModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('addServiceModal')">
     <div class="modal-card" style="width:min(520px,100%)">
@@ -859,6 +903,69 @@
     }
 
     // --- SERVICES & PRICING MASTER CONTROL ---
+
+    function openEditServiceModal(key) {
+      const s = allServices.find(x => x.service_key === key);
+      if (!s) return;
+      document.getElementById('esCat').innerHTML = window.AC_CATEGORIES.filter(c => c.id !== 'all').map(c => `<option value="${c.id}">${c.icon} ${escHtml(c.label)}</option>`).join('');
+      document.getElementById('esKey').value = s.service_key;
+      document.getElementById('esName').value = s.name || '';
+      document.getElementById('esSub').value = s.subtitle || '';
+      document.getElementById('esCat').value = s.category || 'certificates';
+      document.getElementById('esAccent').value = s.accent || 'cyan';
+      document.getElementById('esIcon').value = s.icon || '🛠️';
+      document.getElementById('esPrice').value = Number(s.price) || 0;
+      document.getElementById('esDesc').value = s.description || '';
+      openModal('editServiceModal');
+    }
+
+    document.getElementById('editSrvForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const key = document.getElementById('esKey').value;
+      const orig = allServices.find(x => x.service_key === key) || {};
+      const name = document.getElementById('esName').value.trim();
+      const sub = document.getElementById('esSub').value.trim();
+      const cat = document.getElementById('esCat').value;
+      const accent = document.getElementById('esAccent').value;
+      const icon = document.getElementById('esIcon').value.trim() || '🛠️';
+      const price = Number(document.getElementById('esPrice').value) || 0;
+      const desc = document.getElementById('esDesc').value.trim();
+
+      const { error } = await supabaseClient.from('portal_services').upsert({
+        service_key: key,
+        name,
+        description: desc,
+        icon,
+        price,
+        price_unit: orig.price_unit || 'per service',
+        price_details: { ...(orig.price_details || {}), category: cat, subtitle: sub, accent },
+        is_active: orig.is_active !== false,
+        is_custom: !!orig.is_custom,
+        sort_order: orig.sort_order || 100,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'service_key' });
+
+      if (error) return alert('Error updating service: ' + error.message);
+      closeModal('editServiceModal');
+      await reloadAllData();
+    });
+
+    async function deletePortalService(key) {
+      const s = allServices.find(x => x.service_key === key);
+      if (!s) return;
+      if (!confirm(`"${s.name}" service-ti delete korte chan?`)) return;
+      // Mark inactive in DB + hide in local deleted list if built-in
+      let deletedKeys = [];
+      try { deletedKeys = JSON.parse(localStorage.getItem('ac_deleted_srv_keys') || '[]'); } catch (_) {}
+      if (!deletedKeys.includes(key)) deletedKeys.push(key);
+      try { localStorage.setItem('ac_deleted_srv_keys', JSON.stringify(deletedKeys)); } catch (_) {}
+      await supabaseClient.from('portal_services').delete().eq('service_key', key).catch(() => {});
+      allServices = allServices.filter(x => x.service_key !== key);
+      renderAdminServicesGrid();
+      const msg = document.getElementById('adminSrvMsg');
+      if (msg) { msg.className = 'alert show success'; msg.textContent = `✓ "${s.name}" service delete kora hoyeche.`; }
+    }
+    
     function renderAdminServicesGrid() {
       const grid = document.getElementById('adminServicesGrid');
       const q = (document.getElementById('adminSrvSearch').value || '').toLowerCase().trim();
@@ -889,9 +996,13 @@
               </div>
             `}
 
-            <div style="display:flex;gap:8px">
-              <button type="button" class="btn ${s.is_active ? 'btn-ghost' : 'btn-primary'} btn-sm" style="flex:1" onclick="toggleServiceState('${k}', ${idx})">${s.is_active ? '🔒 Close Service' : '✅ Open Service'}</button>
-              <button type="button" class="btn btn-primary btn-sm" onclick="saveServiceRate('${k}')">💾 Save</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+              <button type="button" class="btn ${s.is_active ? 'btn-ghost' : 'btn-primary'} btn-sm" style="flex:1" onclick="toggleServiceState('${k}', ${idx})">${s.is_active ? '🔒 Close' : '✅ Open'}</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="saveServiceRate('${k}')">💾 Save Rate</button>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-about btn-sm" style="flex:1" onclick="openEditServiceModal('${k}')">✏️ Edit</button>
+              <button type="button" class="btn btn-ghost btn-sm" style="flex:1;color:#fca5a5;border-color:rgba(239,68,68,0.35)" onclick="deletePortalService('${k}')">🗑️ Delete</button>
             </div>
           </article>
         `;

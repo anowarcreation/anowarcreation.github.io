@@ -118,6 +118,33 @@
       border: 1px solid rgba(0, 229, 255, 0.36);
     }
     html[data-ac-theme="light"] .ac-pay-panel { background: #f8fafc; border-color: rgba(2, 132, 199, 0.3); }
+    .ac-two-pay-modes {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin: 10px 0 14px;
+    }
+    .ac-mode-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 12px;
+      border-radius: 13px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1.5px solid rgba(148, 163, 184, 0.28);
+      color: #f8fafc;
+      font-weight: 900;
+      font-size: 0.94rem;
+      letter-spacing: 0.2px;
+      transition: all 0.18s ease;
+    }
+    .ac-mode-btn.active {
+      background: linear-gradient(135deg, rgba(2, 132, 199, 0.28), rgba(124, 58, 237, 0.28));
+      border-color: #00e5ff;
+      color: #fff;
+      box-shadow: 0 0 20px rgba(0, 229, 255, 0.22);
+    }
     .ac-timer-banner {
       display: flex;
       align-items: center;
@@ -132,7 +159,6 @@
       font-weight: 800;
       margin-bottom: 12px;
     }
-    html[data-ac-theme="light"] .ac-timer-banner { background: #fef3c7; color: #92400e; border-color: #f59e0b; }
     .ac-timer-clock {
       font-family: 'Space Grotesk', monospace;
       font-size: 1rem;
@@ -142,7 +168,6 @@
       color: #fff;
       letter-spacing: 1px;
     }
-    html[data-ac-theme="light"] .ac-timer-clock { background: #92400e; color: #fff; }
     .ac-qr-card {
       padding: 16px;
       border-radius: 14px;
@@ -150,7 +175,6 @@
       border: 1.5px dashed rgba(0, 229, 255, 0.48);
       text-align: center;
     }
-    html[data-ac-theme="light"] .ac-qr-card { background: #ffffff; border-color: #0284c7; }
     .ac-upi-top-label {
       display: inline-block;
       padding: 6px 14px;
@@ -163,7 +187,6 @@
       margin-bottom: 8px;
       user-select: all;
     }
-    html[data-ac-theme="light"] .ac-upi-top-label { background: #e0f2fe; color: #0369a1; border-color: #7dd3fc; }
     .ac-qr-card img {
       width: 205px;
       height: 205px;
@@ -174,6 +197,13 @@
       display: block;
       object-fit: contain;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    .ac-app-pay-box {
+      padding: 16px;
+      border-radius: 14px;
+      background: rgba(5, 13, 28, 0.95);
+      border: 1px solid rgba(99, 102, 241, 0.42);
+      text-align: center;
     }
   `;
   document.head.appendChild(styleEl);
@@ -314,12 +344,62 @@
           ${amt > 0 ? `💰 Pay Exact Amount: ₹${amt}` : '📱 Scan & Pay via Any UPI App'}
         </div>
         <img src="${qrSrc}" alt="UPI QR Code" onerror="this.src='https://api.qrserver.com/v1/create-qr-code/?size=230x230&data=${encodeURIComponent(upiUri)}'">
-        <div style="font-size:0.78rem;opacity:0.85;margin-bottom:10px;">Payee: <strong>${payeeName || 'Anowar Creation'}</strong></div>
-        <a class="btn btn-primary" href="${upiUri}" style="width:100%;max-width:290px;">
-          ⚡ ${amt > 0 ? `Pay ₹${amt} via UPI App` : 'Pay via UPI App'} →
-        </a>
+        <div style="font-size:0.78rem;opacity:0.85;">Payee: <strong>${payeeName || 'Anowar Creation'}</strong></div>
       </div>
     `;
+  };
+
+  window.acSelectOnlineSubMode = function (prefix, mode) {
+    const qrBtn = document.getElementById(`${prefix}_modeQrBtn`);
+    const appBtn = document.getElementById(`${prefix}_modeAppBtn`);
+    const qrSection = document.getElementById(`${prefix}_qrSection`);
+    const appSection = document.getElementById(`${prefix}_appSection`);
+    const host = document.querySelector(`.ac-pay-panel[id="${prefix}_panel"]`)?.parentElement;
+    if (host) host.dataset.subMode = mode;
+
+    if (qrBtn) qrBtn.classList.toggle('active', mode === 'qr');
+    if (appBtn) appBtn.classList.toggle('active', mode === 'app');
+
+    if (mode === 'qr') {
+      if (qrSection) qrSection.style.display = 'block';
+      if (appSection) appSection.style.display = 'none';
+      window.acUpdatePaymentQrAmount(prefix);
+      window.acStartPaymentCountdown(prefix);
+    } else {
+      if (qrSection) qrSection.style.display = 'none';
+      if (appSection) appSection.style.display = 'block';
+      window.acRefreshAppIntentLink(prefix);
+    }
+  };
+
+  window.acRefreshAppIntentLink = function (prefix) {
+    const host = document.querySelector(`.ac-pay-panel[id="${prefix}_panel"]`)?.parentElement;
+    const linkEl = document.getElementById(`${prefix}_appLaunchLink`);
+    if (!host || !linkEl) return;
+    const cfg = window.acGetStoredUpiConfig();
+    const upiId = (cfg.upiId || host.dataset.upiId || DEFAULT_UPI_ID).trim();
+    const payee = cfg.payeeName || host.dataset.payee || 'Anowar Creation';
+    const amt = Math.max(0, Number(host.dataset.amount) || 0);
+    const note = host.dataset.note || 'Anowar Creation Service';
+    const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payee)}${amt > 0 ? `&am=${amt.toFixed(2)}` : ''}&cu=INR&tn=${encodeURIComponent(note)}`;
+    linkEl.href = upiUri;
+    linkEl.textContent = `📲 ${amt > 0 ? `Pay ₹${amt} via UPI App (Choose App)` : 'Open UPI App Chooser'} →`;
+  };
+
+  window.acSetAppResultStatus = function (prefix, statusType) {
+    const host = document.querySelector(`.ac-pay-panel[id="${prefix}_panel"]`)?.parentElement;
+    const badge = document.getElementById(`${prefix}_appResultBadge`);
+    const reasonWrap = document.getElementById(`${prefix}_failReasonWrap`);
+    if (!host) return;
+    host.dataset.appStatus = statusType;
+    if (statusType === 'success') {
+      if (badge) badge.innerHTML = '<span style="color:#6ee7b7;font-weight:800;">✅ Payment Successful (Auto Verified)</span>';
+      if (reasonWrap) reasonWrap.style.display = 'none';
+    } else {
+      if (reasonWrap) reasonWrap.style.display = 'block';
+      const reasonVal = (document.getElementById(`${prefix}_failReason`)?.value || '').trim() || 'Payment failed in UPI app';
+      if (badge) badge.innerHTML = `<span style="color:#fca5a5;font-weight:800;">❌ Payment Failed — Reason: ${reasonVal}</span>`;
+    }
   };
 
   window.acAttachPaymentBlock = async function (targetId, opts = {}) {
@@ -333,35 +413,64 @@
         <div class="field" style="margin-bottom:10px;">
           <label>💳 Payment Option *</label>
           <select id="${prefix}_method" onchange="window._acPayMethodChanged('${prefix}')">
-            <option value="Online UPI">Online Payment (UPI QR + UTR / Screenshot)</option>
+            <option value="Online UPI">Online Payment</option>
             <option value="Cash">Cash at Counter</option>
             <option value="Pay Later">Pay Later / Confirm Later</option>
           </select>
         </div>
 
         <div id="${prefix}_onlineBox">
-          <div id="${prefix}_timerBanner" class="ac-timer-banner">
-            <span>⏱️ Complete Online Payment within</span>
-            <span id="${prefix}_timerClock" class="ac-timer-clock">05:00</span>
+          <div class="ac-two-pay-modes">
+            <button type="button" id="${prefix}_modeQrBtn" class="ac-mode-btn active" onclick="window.acSelectOnlineSubMode('${prefix}', 'qr')">
+              <span>📷</span><strong>Scan QR</strong>
+            </button>
+            <button type="button" id="${prefix}_modeAppBtn" class="ac-mode-btn" onclick="window.acSelectOnlineSubMode('${prefix}', 'app')">
+              <span>📲</span><strong>Via UPI App</strong>
+            </button>
           </div>
 
-          <div id="${prefix}_qrBox"></div>
-
-          <div class="form-grid" style="margin-top:14px;margin-bottom:0;">
-            <div class="field" style="margin-bottom:0;">
-              <label>Enter UTR / Transaction No.</label>
-              <input id="${prefix}_utr" placeholder="e.g. 432198765432">
+          <div id="${prefix}_qrSection">
+            <div id="${prefix}_timerBanner" class="ac-timer-banner">
+              <span>⏱️ Complete Online Payment within</span>
+              <span id="${prefix}_timerClock" class="ac-timer-clock">05:00</span>
             </div>
-            <div class="field" style="margin-bottom:0;">
-              <label>Upload Payment Screenshot</label>
-              <input id="${prefix}_proof" type="file" accept="image/png,image/jpeg,image/webp">
+
+            <div id="${prefix}_qrBox"></div>
+
+            <div class="form-grid" style="margin-top:14px;margin-bottom:0;">
+              <div class="field" style="margin-bottom:0;">
+                <label>Enter UTR / Transaction No. *</label>
+                <input id="${prefix}_utr" placeholder="e.g. 432198765432">
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label>Upload Payment Screenshot</label>
+                <input id="${prefix}_proof" type="file" accept="image/png,image/jpeg,image/webp">
+              </div>
             </div>
           </div>
+
+          <div id="${prefix}_appSection" class="ac-app-pay-box" style="display:none;">
+            <p style="font-size:0.84rem;color:#cbd5e1;margin-bottom:10px;">নিচের বাটনে ক্লিক করে আপনার ফোনের UPI App (GPay, PhonePe, Paytm, BHIM) সিলেক্ট করুন এবং অ্যাপে যা স্ট্যাটাস দেখাবে তা এখানে দিন:</p>
+            <a id="${prefix}_appLaunchLink" class="btn btn-primary" href="#" style="width:100%;max-width:320px;margin-bottom:12px;">📲 Open UPI App →</a>
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="window.acSetAppResultStatus('${prefix}', 'success')">✅ Payment Success</button>
+              <button type="button" class="btn btn-ghost btn-sm" style="color:#fca5a5;border-color:rgba(239,68,68,0.4)" onclick="window.acSetAppResultStatus('${prefix}', 'failed')">❌ Payment Failed</button>
+            </div>
+            <div id="${prefix}_failReasonWrap" style="display:none;margin-top:10px;text-align:left;">
+              <label style="font-size:0.78rem;color:#fca5a5;">Payment Failed Reason *</label>
+              <input id="${prefix}_failReason" placeholder="যেমন: Bank server busy / Transaction declined / Insufficient balance">
+            </div>
+            <div id="${prefix}_appResultBadge" style="margin-top:10px;font-size:0.84rem;"></div>
+          </div>
+
+          <div id="${prefix}_err" style="color:#fca5a5;font-size:0.8rem;font-weight:700;margin-top:8px;"></div>
         </div>
       </div>
     `;
 
     host.dataset.prefix = prefix;
+    host.dataset.subMode = 'qr';
+    host.dataset.appStatus = '';
     host.dataset.upiId = cfg.upiId || DEFAULT_UPI_ID;
     host.dataset.qrImg = cfg.qrImgUrl || '';
     host.dataset.payee = cfg.payeeName || 'Anowar Creation';
@@ -374,10 +483,13 @@
   window._acPayMethodChanged = function (prefix) {
     const method = document.getElementById(`${prefix}_method`)?.value || 'Online UPI';
     const onlineBox = document.getElementById(`${prefix}_onlineBox`);
+    const errEl = document.getElementById(`${prefix}_err`);
+    if (errEl) errEl.textContent = '';
     if (onlineBox) onlineBox.style.display = method === 'Online UPI' ? 'block' : 'none';
     if (method === 'Online UPI') {
-      window.acUpdatePaymentQrAmount(prefix);
-      window.acStartPaymentCountdown(prefix);
+      const host = document.querySelector(`.ac-pay-panel[id="${prefix}_panel"]`)?.parentElement;
+      const subMode = host?.dataset?.subMode || 'qr';
+      window.acSelectOnlineSubMode(prefix, subMode);
     } else if (activeCountdowns[prefix]) {
       clearInterval(activeCountdowns[prefix]);
     }
@@ -395,16 +507,54 @@
     const amt = Number(host.dataset.amount) || 0;
     const note = host.dataset.note || 'Anowar Creation Service';
     window.acRenderUpiQr(`${prefix}_qrBox`, upiId, payee, amt, note, qrImg);
+    window.acRefreshAppIntentLink(prefix);
   };
 
   window.acExtractPaymentData = async function (prefix, userId) {
     const methodSel = document.getElementById(`${prefix}_method`)?.value || 'Pay Later';
+    const host = document.querySelector(`.ac-pay-panel[id="${prefix}_panel"]`)?.parentElement;
+    const errEl = document.getElementById(`${prefix}_err`);
+    const subMode = host?.dataset?.subMode || 'qr';
+
+    if (methodSel === 'Online UPI' && subMode === 'app') {
+      const st = host?.dataset?.appStatus || '';
+      if (!st) {
+        const msg = '⚠️ Via UPI App পেমেন্টের পর Payment Success অথবা Payment Failed সিলেক্ট করুন!';
+        if (errEl) errEl.textContent = msg;
+        throw new Error(msg);
+      }
+      if (errEl) errEl.textContent = '';
+      if (st === 'failed') {
+        const reason = (document.getElementById(`${prefix}_failReason`)?.value || '').trim() || 'Payment failed in UPI app';
+        return {
+          paymentMethod: `Via UPI App (Payment Failed)`,
+          utr: '',
+          proofPath: '',
+          orderStatus: `Payment Failed — Reason: ${reason}`,
+          summaryText: `UPI App Status: Failed | Reason: ${reason}`
+        };
+      }
+      return {
+        paymentMethod: 'Via UPI App (Payment Success - Auto)',
+        utr: '',
+        proofPath: '',
+        orderStatus: 'Application Submitted',
+        summaryText: 'UPI App Status: Payment Successful (Auto)'
+      };
+    }
+
     const utr = (document.getElementById(`${prefix}_utr`)?.value || '').trim();
     const proofFile = document.getElementById(`${prefix}_proof`)?.files?.[0];
-    let proofPath = '';
+    let proofPath = host?.dataset?.remoteProofPath || '';
     const summary = [];
 
     if (methodSel === 'Online UPI') {
+      if (!utr && !proofFile && !proofPath) {
+        const msg = '⚠️ Payment করার পর UTR / Transaction No. অথবা Payment Screenshot না দিলে Form Submit হবে না!';
+        if (errEl) errEl.textContent = msg;
+        throw new Error(msg);
+      }
+      if (errEl) errEl.textContent = '';
       if (utr) summary.push(`UTR: ${utr}`);
       if (proofFile && window.supabaseClient) {
         const folder = userId || 'guest';
@@ -413,23 +563,77 @@
         const { error } = await supabaseClient.storage.from('pdf-orders').upload(path, proofFile, { contentType: proofFile.type, upsert: true });
         if (!error) {
           proofPath = path;
-          summary.push('Screenshot Uploaded');
         }
       }
+      if (proofPath) summary.push('Screenshot Uploaded');
       return {
-        paymentMethod: utr ? `Online UPI (UTR: ${utr})` : 'Online UPI (Pending Verification)',
+        paymentMethod: utr ? `Scan QR (UTR: ${utr})` : 'Scan QR (Screenshot Attached)',
         utr,
         proofPath,
+        orderStatus: 'Application Submitted',
         summaryText: summary.join(' | ')
       };
     }
 
+    if (errEl) errEl.textContent = '';
     return {
       paymentMethod: methodSel,
       utr: '',
       proofPath: '',
+      orderStatus: 'Application Submitted',
       summaryText: `Payment: ${methodSel}`
     };
+  };
+
+  // Customer Profile Photo Upload & Change ONLY on dashboard (never on login/auth pages)
+  window.acInitCustomerPhotoUpload = function () {
+    const isAuthPage = /\/auth\//i.test(window.location.pathname) || !!document.getElementById('loginForm');
+    if (isAuthPage) return;
+    const sideCard = document.querySelector('.side-user-card');
+    if (!sideCard || document.getElementById('acCustPhotoBox')) return;
+    const wrap = document.createElement('div');
+    wrap.id = 'acCustPhotoBox';
+    wrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:8px;';
+    wrap.innerHTML = `
+      <img id="acCustAvatarImg" src="${rootPrefix}assets/anowar-profile.webp" alt="Profile Photo" style="width:68px;height:68px;border-radius:50%;object-fit:cover;border:2px solid var(--cyan);box-shadow:0 0 16px rgba(0,229,255,0.28);">
+      <label class="btn btn-ghost btn-sm" style="padding:4px 10px;font-size:0.72rem;cursor:pointer;">
+        📷 Change Photo
+        <input id="acCustPhotoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+      </label>
+    `;
+    sideCard.prepend(wrap);
+
+    if (window.supabaseClient) {
+      supabaseClient.auth.getUser().then(({ data }) => {
+        const u = data?.user;
+        const savedAvatar = u?.user_metadata?.avatar_url;
+        if (savedAvatar && document.getElementById('acCustAvatarImg')) {
+          document.getElementById('acCustAvatarImg').src = savedAvatar;
+        }
+      }).catch(() => {});
+    }
+
+    document.getElementById('acCustPhotoInput').addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      if (!f || !window.supabaseClient) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (document.getElementById('acCustAvatarImg')) document.getElementById('acCustAvatarImg').src = reader.result;
+      };
+      reader.readAsDataURL(f);
+
+      const { data: uData } = await supabaseClient.auth.getUser();
+      const uid = uData?.user?.id;
+      if (!uid) return;
+      const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const path = `${uid}/avatars/${Date.now()}-${safeName}`;
+      const { error } = await supabaseClient.storage.from('notice-images').upload(path, f, { contentType: f.type, upsert: true });
+      if (!error) {
+        const pubUrl = supabaseClient.storage.from('notice-images').getPublicUrl(path).data.publicUrl;
+        await supabaseClient.auth.updateUser({ data: { avatar_url: pubUrl } });
+        if (document.getElementById('acCustAvatarImg')) document.getElementById('acCustAvatarImg').src = pubUrl;
+      }
+    });
   };
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -438,5 +642,9 @@
     addMobileBottomBar();
     injectTrackModal();
     window.acFetchLiveUpiConfig();
+    const isAuthPage = /\/auth\//i.test(window.location.pathname) || !!document.getElementById('loginForm');
+    if (!isAuthPage && /pages\/dashboard\.html/i.test(window.location.pathname)) {
+      window.acInitCustomerPhotoUpload();
+    }
   });
 })();

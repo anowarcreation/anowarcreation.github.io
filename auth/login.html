@@ -52,6 +52,7 @@
 
     const nextUrl = resolveNextUrl();
 
+    // If a password recovery link accidentally landed on login.html, forward to reset-password.html preserving hash/query
     if (window.location.hash.includes('type=recovery') || window.location.search.includes('code=')) {
       window.location.replace('reset-password.html' + window.location.search + window.location.hash);
     }
@@ -68,6 +69,7 @@
       msg.textContent = 'Signing in...';
 
       try {
+        // Clear any stale/recovery session first so signInWithPassword creates a clean fresh session
         await supabaseClient.auth.signOut({ scope: 'local' }).catch(() => {});
         const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
         if (error) {

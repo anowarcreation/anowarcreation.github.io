@@ -594,7 +594,9 @@
         });
       });
 
-      return merged;
+      let delKeys = [];
+      try { delKeys = JSON.parse(localStorage.getItem('ac_deleted_srv_keys') || '[]'); } catch (_) {}
+      return merged.filter(item => !delKeys.includes(item.service_key));
     } catch (_) {
       return base;
     }
