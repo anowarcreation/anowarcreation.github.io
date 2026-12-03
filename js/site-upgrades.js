@@ -32,6 +32,8 @@
   window.acGetPortalControls = function () {
     const def = {
       payOnlineEnabled: true,
+      viaQrEnabled: true,
+      viaAppEnabled: true,
       payCashEnabled: true,
       payLaterEnabled: true,
       allServicesOff: false,
@@ -105,6 +107,8 @@
           qrImgUrl: String(pd.qr_image_url || localCfg.qrImgUrl || '').trim(),
           payeeName: String(pd.payee_name || data.name || localCfg.payeeName || 'Anowar Creation').trim(),
           payOnlineEnabled: pd.payOnlineEnabled !== undefined ? !!pd.payOnlineEnabled : localCfg.payOnlineEnabled,
+          viaQrEnabled: pd.viaQrEnabled !== undefined ? !!pd.viaQrEnabled : localCfg.viaQrEnabled,
+          viaAppEnabled: pd.viaAppEnabled !== undefined ? !!pd.viaAppEnabled : localCfg.viaAppEnabled,
           payCashEnabled: pd.payCashEnabled !== undefined ? !!pd.payCashEnabled : localCfg.payCashEnabled,
           payLaterEnabled: pd.payLaterEnabled !== undefined ? !!pd.payLaterEnabled : localCfg.payLaterEnabled,
           allServicesOff: pd.allServicesOff !== undefined ? !!pd.allServicesOff : localCfg.allServicesOff,
@@ -542,11 +546,11 @@
 
         <div id="${prefix}_onlineBox">
           <div class="ac-two-pay-modes">
-            <button type="button" id="${prefix}_modeQrBtn" class="ac-mode-btn active" onclick="window.acSelectOnlineSubMode('${prefix}', 'qr')">
-              <span>📷</span><strong>Scan QR</strong>
+            <button type="button" id="${prefix}_modeQrBtn" class="ac-mode-btn ${cfg.viaQrEnabled !== false ? 'active' : ''}" ${cfg.viaQrEnabled === false ? 'disabled style="opacity:0.55;cursor:not-allowed;"' : ''} onclick="window.acSelectOnlineSubMode('${prefix}', 'qr')">
+              <span>📷</span><strong>Scan QR${cfg.viaQrEnabled === false ? ' (Not Available at this moment)' : ''}</strong>
             </button>
-            <button type="button" id="${prefix}_modeAppBtn" class="ac-mode-btn" onclick="window.acSelectOnlineSubMode('${prefix}', 'app')">
-              <span>📲</span><strong>Via UPI App</strong>
+            <button type="button" id="${prefix}_modeAppBtn" class="ac-mode-btn ${cfg.viaQrEnabled === false && cfg.viaAppEnabled !== false ? 'active' : ''}" ${cfg.viaAppEnabled === false ? 'disabled style="opacity:0.55;cursor:not-allowed;"' : ''} onclick="window.acSelectOnlineSubMode('${prefix}', 'app')">
+              <span>📲</span><strong>Via UPI App${cfg.viaAppEnabled === false ? ' (Not Available at this moment)' : ''}</strong>
             </button>
           </div>
 
@@ -581,8 +585,9 @@
       </div>
     `;
 
+    const defaultSub = cfg.viaQrEnabled !== false ? 'qr' : (cfg.viaAppEnabled !== false ? 'app' : 'qr');
     host.dataset.prefix = prefix;
-    host.dataset.subMode = 'qr';
+    host.dataset.subMode = defaultSub;
     host.dataset.upiId = cfg.upiId || '';
     host.dataset.qrImg = cfg.qrImgUrl || '';
     host.dataset.payee = cfg.payeeName || 'Anowar Creation';

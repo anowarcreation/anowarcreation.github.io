@@ -254,12 +254,32 @@
                 <input id="admUpiQrUrlInput" type="hidden">
               </div>
               
-              <div style="margin:14px 0;padding:12px;border-radius:12px;background:rgba(5,11,24,0.75);border:1px solid var(--border);">
-                <strong style="display:block;font-size:0.82rem;color:var(--cyan);margin-bottom:8px;">Payment Options Availability (OFF করলে "Not Available at this moment" দেখাবে):</strong>
-                <div style="display:grid;gap:6px;">
-                  <label class="check-item"><input id="admPayOnlineToggle" type="checkbox" checked><span>Online Payment Enabled</span></label>
+              <div style="margin:14px 0;padding:14px;border-radius:12px;background:rgba(5,11,24,0.82);border:1px solid var(--border);">
+                <strong style="display:block;font-size:0.84rem;color:var(--cyan);margin-bottom:10px;">Scan QR &amp; Via UPI App ON/OFF Controls:</strong>
+                <input id="admPayOnlineToggle" type="checkbox" checked hidden>
+                <input id="admViaQrToggle" type="checkbox" checked hidden>
+                <input id="admViaAppToggle" type="checkbox" checked hidden>
+                <div style="display:grid;gap:8px;margin-bottom:10px;">
+                  <button id="admViaQrBtn" type="button" class="btn btn-primary btn-sm" style="width:100%;" onclick="toggleAdminViaQr()">🟢 Scan QR: ON (Click to OFF)</button>
+                  <button id="admViaAppBtn" type="button" class="btn btn-primary btn-sm" style="width:100%;" onclick="toggleAdminViaApp()">🟢 Via UPI App: ON (Click to OFF)</button>
+                </div>
+                <div style="display:grid;gap:6px;font-size:0.8rem;">
                   <label class="check-item"><input id="admPayCashToggle" type="checkbox" checked><span>Cash at Counter Enabled</span></label>
                   <label class="check-item"><input id="admPayLaterToggle" type="checkbox" checked><span>Pay Later Enabled</span></label>
+                </div>
+              </div>
+
+              <div style="margin:14px 0;padding:14px;border-radius:12px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.35);">
+                <strong style="display:block;font-size:0.86rem;color:#fca5a5;margin-bottom:10px;">⏸️ All Services Master ON/OFF Button:</strong>
+                <input id="admAllServicesOffToggle" type="checkbox" hidden>
+                <button id="admAllServicesMasterBtn" type="button" class="btn btn-ghost btn-sm" style="width:100%;margin-bottom:12px;font-weight:900;" onclick="toggleAdminAllServicesMaster()">🟢 ALL SERVICES: ON (Click to TURN OFF)</button>
+                <div class="field" style="margin-bottom:8px;">
+                  <label>Custom Off Reason / Working Time Message</label>
+                  <input id="admOffReasonInput" placeholder="Please use all services on working time.">
+                </div>
+                <div class="field" style="margin-bottom:0;">
+                  <label>কখন অন হবে / Reopen Time (Optional)</label>
+                  <input id="admReopenTimeInput" placeholder="e.g. Tomorrow 9:00 AM / Day time">
                 </div>
               </div>
 
@@ -1573,6 +1593,49 @@
 
     
     // --- PAYMENT TAB: QR SETTINGS + CONFIRM / DECLINE ---
+
+    function syncAdminSwitchButtonsFromInputs() {
+      const qrOn = document.getElementById('admViaQrToggle')?.checked !== false;
+      const appOn = document.getElementById('admViaAppToggle')?.checked !== false;
+      const allOff = !!document.getElementById('admAllServicesOffToggle')?.checked;
+
+      const qrBtn = document.getElementById('admViaQrBtn');
+      if (qrBtn) {
+        qrBtn.textContent = qrOn ? '🟢 Scan QR: ON (Click to OFF)' : '🔴 Scan QR: OFF (Click to ON)';
+        qrBtn.className = qrOn ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm';
+      }
+      const appBtn = document.getElementById('admViaAppBtn');
+      if (appBtn) {
+        appBtn.textContent = appOn ? '🟢 Via UPI App: ON (Click to OFF)' : '🔴 Via UPI App: OFF (Click to ON)';
+        appBtn.className = appOn ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm';
+      }
+      const allBtn = document.getElementById('admAllServicesMasterBtn');
+      if (allBtn) {
+        allBtn.textContent = allOff ? '🔴 ALL SERVICES: OFF (Click to TURN ON)' : '🟢 ALL SERVICES: ON (Click to TURN OFF)';
+        allBtn.style.background = allOff ? 'rgba(239,68,68,0.22)' : 'rgba(16,185,129,0.2)';
+        allBtn.style.borderColor = allOff ? '#ef4444' : '#10b981';
+        allBtn.style.color = allOff ? '#fca5a5' : '#6ee7b7';
+      }
+    }
+
+    function toggleAdminViaQr() {
+      const chk = document.getElementById('admViaQrToggle');
+      if (chk) chk.checked = !chk.checked;
+      syncAdminSwitchButtonsFromInputs();
+    }
+
+    function toggleAdminViaApp() {
+      const chk = document.getElementById('admViaAppToggle');
+      if (chk) chk.checked = !chk.checked;
+      syncAdminSwitchButtonsFromInputs();
+    }
+
+    function toggleAdminAllServicesMaster() {
+      const chk = document.getElementById('admAllServicesOffToggle');
+      if (chk) chk.checked = !chk.checked;
+      syncAdminSwitchButtonsFromInputs();
+    }
+
     async function loadAdminUpiConfigIntoForm() {
       const cfg = await window.acFetchLiveUpiConfig();
       const idEl = document.getElementById('admUpiIdInput');
@@ -1582,11 +1645,14 @@
       if (payEl && !payEl.value) payEl.value = cfg.payeeName || 'Anowar Creation';
       if (urlEl) urlEl.value = cfg.qrImgUrl || '';
       if (document.getElementById('admPayOnlineToggle')) document.getElementById('admPayOnlineToggle').checked = cfg.payOnlineEnabled !== false;
+      if (document.getElementById('admViaQrToggle')) document.getElementById('admViaQrToggle').checked = cfg.viaQrEnabled !== false;
+      if (document.getElementById('admViaAppToggle')) document.getElementById('admViaAppToggle').checked = cfg.viaAppEnabled !== false;
       if (document.getElementById('admPayCashToggle')) document.getElementById('admPayCashToggle').checked = cfg.payCashEnabled !== false;
       if (document.getElementById('admPayLaterToggle')) document.getElementById('admPayLaterToggle').checked = cfg.payLaterEnabled !== false;
       if (document.getElementById('admAllServicesOffToggle')) document.getElementById('admAllServicesOffToggle').checked = !!cfg.allServicesOff;
       if (document.getElementById('admOffReasonInput')) document.getElementById('admOffReasonInput').value = cfg.offReason || 'Please use all services on working time.';
       if (document.getElementById('admReopenTimeInput')) document.getElementById('admReopenTimeInput').value = cfg.reopenTime || '';
+      syncAdminSwitchButtonsFromInputs();
       previewAdminUpiQr();
     }
 
@@ -1616,7 +1682,9 @@
       const upiId = document.getElementById('admUpiIdInput').value.trim();
       const payeeName = document.getElementById('admUpiPayeeInput').value.trim() || 'Anowar Creation';
       const qrImgUrl = document.getElementById('admUpiQrUrlInput').value.trim();
-      const payOnlineEnabled = document.getElementById('admPayOnlineToggle')?.checked !== false;
+      const viaQrEnabled = document.getElementById('admViaQrToggle')?.checked !== false;
+      const viaAppEnabled = document.getElementById('admViaAppToggle')?.checked !== false;
+      const payOnlineEnabled = document.getElementById('admPayOnlineToggle')?.checked !== false && (viaQrEnabled || viaAppEnabled);
       const payCashEnabled = document.getElementById('admPayCashToggle')?.checked !== false;
       const payLaterEnabled = document.getElementById('admPayLaterToggle')?.checked !== false;
       const allServicesOff = !!document.getElementById('admAllServicesOffToggle')?.checked;
@@ -1625,7 +1693,7 @@
       const msg = document.getElementById('admUpiSaveMsg');
       msg.className = 'alert show info'; msg.textContent = 'Saving QR & UPI settings...';
 
-      window.acSaveLocalUpiConfig({ upiId, qrImgUrl, payeeName, payOnlineEnabled, payCashEnabled, payLaterEnabled, allServicesOff, offReason, reopenTime });
+      window.acSaveLocalUpiConfig({ upiId, qrImgUrl, payeeName, payOnlineEnabled, viaQrEnabled, viaAppEnabled, payCashEnabled, payLaterEnabled, allServicesOff, offReason, reopenTime });
       const { error } = await supabaseClient.from('portal_services').upsert({
         service_key: 'ac-upi-config',
         name: payeeName,
@@ -1633,7 +1701,7 @@
         icon: '💳',
         price: 0,
         price_unit: 'config',
-        price_details: { upi_id: upiId, qr_image_url: qrImgUrl, payee_name: payeeName, payOnlineEnabled, payCashEnabled, payLaterEnabled, allServicesOff, offReason, reopenTime },
+        price_details: { upi_id: upiId, qr_image_url: qrImgUrl, payee_name: payeeName, payOnlineEnabled, viaQrEnabled, viaAppEnabled, payCashEnabled, payLaterEnabled, allServicesOff, offReason, reopenTime },
         is_active: false,
         is_custom: false,
         sort_order: 999,
