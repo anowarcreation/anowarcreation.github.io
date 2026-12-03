@@ -97,7 +97,7 @@
 
     (async () => {
       const cfg = await window.acFetchLiveUpiConfig();
-      const upiId = cfg.upiId || 'anowarali0499@ptyes';
+      const upiId = (cfg.upiId || '').trim();
       const payee = cfg.payeeName || 'Anowar Creation';
       const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payee)}${amountNum > 0 ? `&am=${amountNum.toFixed(2)}` : ''}&cu=INR&tn=${encodeURIComponent(serviceLabel)}`;
       const qrSrc = cfg.qrImgUrl || `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(upiUri)}`;

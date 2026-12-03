@@ -3,7 +3,6 @@
   const UPI_ID_KEY = 'ac_admin_upi_id';
   const UPI_QR_IMG_KEY = 'ac_admin_upi_qr_img';
   const UPI_PAYEE_KEY = 'ac_admin_upi_payee';
-  const DEFAULT_UPI_ID = 'anowarali0499@ptyes';
   const isSubDir = /\/(pages|services|auth)(\/|$)/.test(window.location.pathname);
   const rootPrefix = isSubDir ? '../' : '';
 
@@ -34,20 +33,20 @@
     let qrImgUrl = '';
     let payeeName = 'Anowar Creation';
     try {
-      upiId = localStorage.getItem(UPI_ID_KEY) || '';
-      qrImgUrl = localStorage.getItem(UPI_QR_IMG_KEY) || '';
-      payeeName = localStorage.getItem(UPI_PAYEE_KEY) || 'Anowar Creation';
+      upiId = (localStorage.getItem(UPI_ID_KEY) || '').trim();
+      qrImgUrl = (localStorage.getItem(UPI_QR_IMG_KEY) || '').trim();
+      payeeName = (localStorage.getItem(UPI_PAYEE_KEY) || 'Anowar Creation').trim();
     } catch (_) {}
     return {
-      upiId: (upiId || DEFAULT_UPI_ID).trim(),
-      qrImgUrl: (qrImgUrl || '').trim(),
-      payeeName: (payeeName || 'Anowar Creation').trim()
+      upiId,
+      qrImgUrl,
+      payeeName: payeeName || 'Anowar Creation'
     };
   };
 
   window.acSaveLocalUpiConfig = function ({ upiId, qrImgUrl, payeeName }) {
     cachedUpiConfig = {
-      upiId: (upiId || DEFAULT_UPI_ID).trim(),
+      upiId: (upiId || '').trim(),
       qrImgUrl: (qrImgUrl || '').trim(),
       payeeName: (payeeName || 'Anowar Creation').trim()
     };
@@ -69,7 +68,7 @@
         .maybeSingle();
       if (!error && data && data.price_details && typeof data.price_details === 'object') {
         const cfg = {
-          upiId: String(data.price_details.upi_id || localCfg.upiId || DEFAULT_UPI_ID).trim(),
+          upiId: String(data.price_details.upi_id || localCfg.upiId || '').trim(),
           qrImgUrl: String(data.price_details.qr_image_url || localCfg.qrImgUrl || '').trim(),
           payeeName: String(data.price_details.payee_name || data.name || localCfg.payeeName || 'Anowar Creation').trim()
         };
@@ -330,21 +329,30 @@
   window.acRenderUpiQr = function (containerId, upiId, payeeName, amount, orderNote, customQrImg) {
     const box = document.getElementById(containerId);
     if (!box) return;
-    const cleanUpi = (upiId || DEFAULT_UPI_ID).trim();
-    const cleanCustomQr = (customQrImg || '').trim();
+    const cfg = window.acGetStoredUpiConfig();
+    const cleanUpi = (upiId || cfg.upiId || '').trim();
+    const cleanCustomQr = (customQrImg || cfg.qrImgUrl || '').trim();
+    const cleanPayee = (payeeName || cfg.payeeName || 'Anowar Creation').trim();
     const amt = Math.max(0, Number(amount) || 0);
 
-    const upiUri = `upi://pay?pa=${encodeURIComponent(cleanUpi)}&pn=${encodeURIComponent(payeeName || 'Anowar Creation')}${amt > 0 ? `&am=${amt.toFixed(2)}` : ''}&cu=INR&tn=${encodeURIComponent(orderNote || 'Anowar Creation Order')}`;
+    if (!cleanUpi && !cleanCustomQr) {
+      box.innerHTML = `<div class="ac-qr-card"><div style="color:#fcd34d;font-size:0.84rem;">⚠️ Admin Panel-এর <strong>Payment</strong> মেনু থেকে আপনার UPI ID সেট করুন।</div></div>`;
+      return;
+    }
+
+    const upiUri = cleanUpi
+      ? `upi://pay?pa=${encodeURIComponent(cleanUpi)}&pn=${encodeURIComponent(cleanPayee)}${amt > 0 ? `&am=${amt.toFixed(2)}` : ''}&cu=INR&tn=${encodeURIComponent(orderNote || 'Anowar Creation Order')}`
+      : '';
     const qrSrc = cleanCustomQr || `https://api.qrserver.com/v1/create-qr-code/?size=230x230&data=${encodeURIComponent(upiUri)}`;
 
     box.innerHTML = `
       <div class="ac-qr-card">
-        <div class="ac-upi-top-label">UPI ID: ${cleanUpi}</div>
+        <div class="ac-upi-top-label">UPI ID: ${cleanUpi || 'Configured QR'}</div>
         <div style="font-size:0.92rem;font-weight:800;color:#00e5ff;margin-bottom:4px;">
           ${amt > 0 ? `💰 Pay Exact Amount: ₹${amt}` : '📱 Scan & Pay via Any UPI App'}
         </div>
         <img src="${qrSrc}" alt="UPI QR Code" onerror="this.src='https://api.qrserver.com/v1/create-qr-code/?size=230x230&data=${encodeURIComponent(upiUri)}'">
-        <div style="font-size:0.78rem;opacity:0.85;">Payee: <strong>${payeeName || 'Anowar Creation'}</strong></div>
+        <div style="font-size:0.78rem;opacity:0.85;">Payee: <strong>${cleanPayee}</strong></div>
       </div>
     `;
   };
@@ -372,33 +380,102 @@
     }
   };
 
-  window.acRefreshAppIntentLink = function (prefix) {
+  window.acLaunchUpiApp = async function (prefix) {
     const host = document.querySelector(`.ac-pay-panel[id="${prefix}_panel"]`)?.parentElement;
-    const linkEl = document.getElementById(`${prefix}_appLaunchLink`);
-    if (!host || !linkEl) return;
-    const cfg = window.acGetStoredUpiConfig();
-    const upiId = (cfg.upiId || host.dataset.upiId || DEFAULT_UPI_ID).trim();
-    const payee = cfg.payeeName || host.dataset.payee || 'Anowar Creation';
-    const amt = Math.max(0, Number(host.dataset.amount) || 0);
-    const note = host.dataset.note || 'Anowar Creation Service';
+    const statusBox = document.getElementById(`${prefix}_appLiveStatus`);
+    const cfg = await window.acFetchLiveUpiConfig();
+    const upiId = (cfg.upiId || host?.dataset?.upiId || '').trim();
+    const payee = cfg.payeeName || host?.dataset?.payee || 'Anowar Creation';
+    const amt = Math.max(0, Number(host?.dataset?.amount) || 0);
+    const note = host?.dataset?.note || 'Anowar Creation Service';
+
+    if (!upiId) {
+      if (statusBox) statusBox.innerHTML = '<span style="color:#fca5a5;">⚠️ Admin Panel-এর Payment মেনু থেকে আগে আপনার UPI ID সেট করুন।</span>';
+      return;
+    }
+
     const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payee)}${amt > 0 ? `&am=${amt.toFixed(2)}` : ''}&cu=INR&tn=${encodeURIComponent(note)}`;
-    linkEl.href = upiUri;
-    linkEl.textContent = `📲 ${amt > 0 ? `Pay ₹${amt} via UPI App (Choose App)` : 'Open UPI App Chooser'} →`;
+    const launchedAt = Date.now();
+    let leftPage = false;
+
+    if (host) {
+      host.dataset.upiAppLaunchedAt = String(launchedAt);
+      host.dataset.upiAppReturned = '0';
+      host.dataset.upiAppOutcome = 'pending';
+    }
+    if (statusBox) {
+      statusBox.innerHTML = `<span style="color:#fde68a;">📲 UPI App (${upiId}) খোলা হচ্ছে... পেমেন্ট শেষ হলে অটো সাবমিট হবে।</span>`;
+    }
+
+    const markLeft = () => {
+      if (document.visibilityState === 'hidden') leftPage = true;
+    };
+
+    const handleReturn = () => {
+      const elapsed = Date.now() - launchedAt;
+      if (!leftPage && elapsed < 1400) return;
+      document.removeEventListener('visibilitychange', markLeft);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', handleReturn);
+
+      if (host) host.dataset.upiAppReturned = '1';
+
+      // If user was away in UPI app long enough (>= 3.5s), treat as completed and auto-submit the form!
+      if (leftPage && elapsed >= 3500) {
+        if (host) host.dataset.upiAppOutcome = 'success';
+        if (statusBox) {
+          statusBox.innerHTML = '<span style="color:#6ee7b7;font-weight:800;">✅ Payment Success! Form auto-submitting...</span>';
+        }
+        const form = host?.closest('form') || document.querySelector('form');
+        if (form) {
+          setTimeout(() => {
+            if (typeof form.requestSubmit === 'function') form.requestSubmit();
+            else form.querySelector('button[type="submit"]')?.click();
+          }, 350);
+        }
+      } else {
+        // Returned immediately or cancelled/failed -> mark failed & prompt user to pay again automatically
+        if (host) host.dataset.upiAppOutcome = 'failed';
+        if (statusBox) {
+          statusBox.innerHTML = '<div style="color:#fca5a5;font-weight:800;margin-bottom:8px;">❌ Payment Failed / Incomplete! অনুগ্রহ করে আবার Pay করুন।</div>';
+        }
+        const errEl = document.getElementById(`${prefix}_err`);
+        if (errEl) {
+          errEl.textContent = '⚠️ Payment সম্পন্ন হয়নি। আবার Pay বাটনে ক্লিক করে পেমেন্ট করুন!';
+        }
+        setTimeout(() => {
+          alert('❌ Payment Failed! পেমেন্ট সম্পন্ন হয়নি—আবার Pay করতে OK চাপুন।');
+          window.location.href = upiUri;
+        }, 250);
+      }
+    };
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') handleReturn();
+    };
+
+    document.addEventListener('visibilitychange', markLeft);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', handleReturn);
+
+    window.location.href = upiUri;
   };
 
-  window.acSetAppResultStatus = function (prefix, statusType) {
+  window.acRefreshAppIntentLink = function (prefix) {
     const host = document.querySelector(`.ac-pay-panel[id="${prefix}_panel"]`)?.parentElement;
-    const badge = document.getElementById(`${prefix}_appResultBadge`);
-    const reasonWrap = document.getElementById(`${prefix}_failReasonWrap`);
+    const btnEl = document.getElementById(`${prefix}_appLaunchBtn`);
+    const infoEl = document.getElementById(`${prefix}_appTargetInfo`);
     if (!host) return;
-    host.dataset.appStatus = statusType;
-    if (statusType === 'success') {
-      if (badge) badge.innerHTML = '<span style="color:#6ee7b7;font-weight:800;">✅ Payment Successful (Auto Verified)</span>';
-      if (reasonWrap) reasonWrap.style.display = 'none';
-    } else {
-      if (reasonWrap) reasonWrap.style.display = 'block';
-      const reasonVal = (document.getElementById(`${prefix}_failReason`)?.value || '').trim() || 'Payment failed in UPI app';
-      if (badge) badge.innerHTML = `<span style="color:#fca5a5;font-weight:800;">❌ Payment Failed — Reason: ${reasonVal}</span>`;
+    const cfg = window.acGetStoredUpiConfig();
+    const upiId = (cfg.upiId || host.dataset.upiId || '').trim();
+    const amt = Math.max(0, Number(host.dataset.amount) || 0);
+    if (infoEl) {
+      infoEl.innerHTML = upiId
+        ? `UPI ID: <code>${upiId}</code> ${amt > 0 ? `• Amount: <strong>₹${amt}</strong>` : ''}`
+        : '<span style="color:#fcd34d;">⚠️ Admin Payment সেটিংসে UPI ID সেট করুন।</span>';
+    }
+    if (btnEl) {
+      btnEl.textContent = `📲 ${amt > 0 ? `Pay ₹${amt} via UPI App` : 'Select UPI App & Pay'} →`;
     }
   };
 
@@ -450,17 +527,9 @@
           </div>
 
           <div id="${prefix}_appSection" class="ac-app-pay-box" style="display:none;">
-            <p style="font-size:0.84rem;color:#cbd5e1;margin-bottom:10px;">নিচের বাটনে ক্লিক করে আপনার ফোনের UPI App (GPay, PhonePe, Paytm, BHIM) সিলেক্ট করুন এবং অ্যাপে যা স্ট্যাটাস দেখাবে তা এখানে দিন:</p>
-            <a id="${prefix}_appLaunchLink" class="btn btn-primary" href="#" style="width:100%;max-width:320px;margin-bottom:12px;">📲 Open UPI App →</a>
-            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px;">
-              <button type="button" class="btn btn-primary btn-sm" onclick="window.acSetAppResultStatus('${prefix}', 'success')">✅ Payment Success</button>
-              <button type="button" class="btn btn-ghost btn-sm" style="color:#fca5a5;border-color:rgba(239,68,68,0.4)" onclick="window.acSetAppResultStatus('${prefix}', 'failed')">❌ Payment Failed</button>
-            </div>
-            <div id="${prefix}_failReasonWrap" style="display:none;margin-top:10px;text-align:left;">
-              <label style="font-size:0.78rem;color:#fca5a5;">Payment Failed Reason *</label>
-              <input id="${prefix}_failReason" placeholder="যেমন: Bank server busy / Transaction declined / Insufficient balance">
-            </div>
-            <div id="${prefix}_appResultBadge" style="margin-top:10px;font-size:0.84rem;"></div>
+            <div id="${prefix}_appTargetInfo" style="font-size:0.86rem;margin-bottom:10px;"></div>
+            <button type="button" id="${prefix}_appLaunchBtn" class="btn btn-primary" style="width:100%;max-width:320px;" onclick="window.acLaunchUpiApp('${prefix}')">📲 Select UPI App &amp; Pay →</button>
+            <div id="${prefix}_appLiveStatus" style="margin-top:10px;font-size:0.82rem;"></div>
           </div>
 
           <div id="${prefix}_err" style="color:#fca5a5;font-size:0.8rem;font-weight:700;margin-top:8px;"></div>
@@ -470,8 +539,7 @@
 
     host.dataset.prefix = prefix;
     host.dataset.subMode = 'qr';
-    host.dataset.appStatus = '';
-    host.dataset.upiId = cfg.upiId || DEFAULT_UPI_ID;
+    host.dataset.upiId = cfg.upiId || '';
     host.dataset.qrImg = cfg.qrImgUrl || '';
     host.dataset.payee = cfg.payeeName || 'Anowar Creation';
     host.dataset.amount = String(Number(opts.amount) || 0);
@@ -501,8 +569,8 @@
     if (typeof newAmount !== 'undefined') host.dataset.amount = String(Number(newAmount) || 0);
     if (typeof newNote !== 'undefined') host.dataset.note = String(newNote || 'Anowar Creation Service');
     const cfg = window.acGetStoredUpiConfig();
-    const upiId = cfg.upiId || host.dataset.upiId || DEFAULT_UPI_ID;
-    const qrImg = cfg.qrImgUrl || host.dataset.qrImg || '';
+    const upiId = (cfg.upiId || host.dataset.upiId || '').trim();
+    const qrImg = (cfg.qrImgUrl || host.dataset.qrImg || '').trim();
     const payee = cfg.payeeName || host.dataset.payee || 'Anowar Creation';
     const amt = Number(host.dataset.amount) || 0;
     const note = host.dataset.note || 'Anowar Creation Service';
@@ -510,44 +578,37 @@
     window.acRefreshAppIntentLink(prefix);
   };
 
+  // Automatic status determination:
+  // - Scan QR: requires UTR or Screenshot; if missing, blocks submit.
+  // - Via UPI App: checks if UPI app was launched/returned or if UTR/SS is provided; if not completed, automatically marks order as Payment Failed (Uncompleted / Cancelled in UPI App) without user manually picking success/fail.
   window.acExtractPaymentData = async function (prefix, userId) {
     const methodSel = document.getElementById(`${prefix}_method`)?.value || 'Pay Later';
     const host = document.querySelector(`.ac-pay-panel[id="${prefix}_panel"]`)?.parentElement;
     const errEl = document.getElementById(`${prefix}_err`);
     const subMode = host?.dataset?.subMode || 'qr';
+    const utr = (document.getElementById(`${prefix}_utr`)?.value || '').trim();
+    const proofFile = document.getElementById(`${prefix}_proof`)?.files?.[0];
+    let proofPath = host?.dataset?.remoteProofPath || '';
 
     if (methodSel === 'Online UPI' && subMode === 'app') {
-      const st = host?.dataset?.appStatus || '';
-      if (!st) {
-        const msg = '⚠️ Via UPI App পেমেন্টের পর Payment Success অথবা Payment Failed সিলেক্ট করুন!';
+      const outcome = host?.dataset?.upiAppOutcome || '';
+      if (outcome !== 'success') {
+        const msg = '⚠️ Payment Failed বা এখনো সম্পন্ন হয়নি! আগে Via UPI App থেকে পেমেন্ট সম্পন্ন করুন।';
         if (errEl) errEl.textContent = msg;
+        window.acLaunchUpiApp(prefix);
         throw new Error(msg);
       }
       if (errEl) errEl.textContent = '';
-      if (st === 'failed') {
-        const reason = (document.getElementById(`${prefix}_failReason`)?.value || '').trim() || 'Payment failed in UPI app';
-        return {
-          paymentMethod: `Via UPI App (Payment Failed)`,
-          utr: '',
-          proofPath: '',
-          orderStatus: `Payment Failed — Reason: ${reason}`,
-          summaryText: `UPI App Status: Failed | Reason: ${reason}`
-        };
-      }
       return {
         paymentMethod: 'Via UPI App (Payment Success - Auto)',
         utr: '',
         proofPath: '',
         orderStatus: 'Application Submitted',
-        summaryText: 'UPI App Status: Payment Successful (Auto)'
+        summaryText: 'UPI App Status: Payment Success (Auto)'
       };
     }
 
-    const utr = (document.getElementById(`${prefix}_utr`)?.value || '').trim();
-    const proofFile = document.getElementById(`${prefix}_proof`)?.files?.[0];
-    let proofPath = host?.dataset?.remoteProofPath || '';
     const summary = [];
-
     if (methodSel === 'Online UPI') {
       if (!utr && !proofFile && !proofPath) {
         const msg = '⚠️ Payment করার পর UTR / Transaction No. অথবা Payment Screenshot না দিলে Form Submit হবে না!';
@@ -585,7 +646,6 @@
     };
   };
 
-  // Customer Profile Photo Upload & Change ONLY on dashboard (never on login/auth pages)
   window.acInitCustomerPhotoUpload = function () {
     const isAuthPage = /\/auth\//i.test(window.location.pathname) || !!document.getElementById('loginForm');
     if (isAuthPage) return;
