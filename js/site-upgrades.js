@@ -27,8 +27,37 @@
     applyTheme(getSavedTheme() === 'dark' ? 'light' : 'dark');
   };
 
+  const PORTAL_CTRL_KEY = 'ac_portal_controls_v1';
+
+  window.acGetPortalControls = function () {
+    const def = {
+      payOnlineEnabled: true,
+      payCashEnabled: true,
+      payLaterEnabled: true,
+      allServicesOff: false,
+      offReason: 'Please use all services on working time.',
+      reopenTime: ''
+    };
+    try {
+      const raw = JSON.parse(localStorage.getItem(PORTAL_CTRL_KEY) || '{}');
+      return { ...def, ...raw };
+    } catch (_) {
+      return def;
+    }
+  };
+
+  window.acSavePortalControls = function (patch) {
+    const next = { ...window.acGetPortalControls(), ...patch };
+    try { localStorage.setItem(PORTAL_CTRL_KEY, JSON.stringify(next)); } catch (_) {}
+    if (cachedUpiConfig) cachedUpiConfig = { ...cachedUpiConfig, ...next };
+    return next;
+  };
+
   window.acGetStoredUpiConfig = function () {
-    if (cachedUpiConfig && (cachedUpiConfig.upiId || cachedUpiConfig.qrImgUrl)) return cachedUpiConfig;
+    const ctrl = window.acGetPortalControls();
+    if (cachedUpiConfig && (cachedUpiConfig.upiId || cachedUpiConfig.qrImgUrl)) {
+      return { ...ctrl, ...cachedUpiConfig };
+    }
     let upiId = '';
     let qrImgUrl = '';
     let payeeName = 'Anowar Creation';
@@ -38,14 +67,17 @@
       payeeName = (localStorage.getItem(UPI_PAYEE_KEY) || 'Anowar Creation').trim();
     } catch (_) {}
     return {
+      ...ctrl,
       upiId,
       qrImgUrl,
       payeeName: payeeName || 'Anowar Creation'
     };
   };
 
-  window.acSaveLocalUpiConfig = function ({ upiId, qrImgUrl, payeeName }) {
+  window.acSaveLocalUpiConfig = function ({ upiId, qrImgUrl, payeeName, ...rest }) {
+    const ctrl = window.acSavePortalControls(rest);
     cachedUpiConfig = {
+      ...ctrl,
       upiId: (upiId || '').trim(),
       qrImgUrl: (qrImgUrl || '').trim(),
       payeeName: (payeeName || 'Anowar Creation').trim()
@@ -67,10 +99,17 @@
         .eq('service_key', 'ac-upi-config')
         .maybeSingle();
       if (!error && data && data.price_details && typeof data.price_details === 'object') {
+        const pd = data.price_details;
         const cfg = {
-          upiId: String(data.price_details.upi_id || localCfg.upiId || '').trim(),
-          qrImgUrl: String(data.price_details.qr_image_url || localCfg.qrImgUrl || '').trim(),
-          payeeName: String(data.price_details.payee_name || data.name || localCfg.payeeName || 'Anowar Creation').trim()
+          upiId: String(pd.upi_id || localCfg.upiId || '').trim(),
+          qrImgUrl: String(pd.qr_image_url || localCfg.qrImgUrl || '').trim(),
+          payeeName: String(pd.payee_name || data.name || localCfg.payeeName || 'Anowar Creation').trim(),
+          payOnlineEnabled: pd.payOnlineEnabled !== undefined ? !!pd.payOnlineEnabled : localCfg.payOnlineEnabled,
+          payCashEnabled: pd.payCashEnabled !== undefined ? !!pd.payCashEnabled : localCfg.payCashEnabled,
+          payLaterEnabled: pd.payLaterEnabled !== undefined ? !!pd.payLaterEnabled : localCfg.payLaterEnabled,
+          allServicesOff: pd.allServicesOff !== undefined ? !!pd.allServicesOff : localCfg.allServicesOff,
+          offReason: String(pd.offReason || localCfg.offReason || 'Please use all services on working time.'),
+          reopenTime: String(pd.reopenTime ?? localCfg.reopenTime ?? '')
         };
         cachedUpiConfig = cfg;
         window.acSaveLocalUpiConfig(cfg);
@@ -490,10 +529,15 @@
         <div class="field" style="margin-bottom:10px;">
           <label>💳 Payment Option *</label>
           <select id="${prefix}_method" onchange="window._acPayMethodChanged('${prefix}')">
-            <option value="Online UPI">Online Payment</option>
-            <option value="Cash">Cash at Counter</option>
-            <option value="Pay Later">Pay Later / Confirm Later</option>
+            <option value="Online UPI" ${cfg.payOnlineEnabled === false ? 'disabled' : ''}>Online Payment${cfg.payOnlineEnabled === false ? ' — Not Available at this moment' : ''}</option>
+            <option value="Cash" ${cfg.payCashEnabled === false ? 'disabled' : ''}>Cash at Counter${cfg.payCashEnabled === false ? ' — Not Available at this moment' : ''}</option>
+            <option value="Pay Later" ${cfg.payLaterEnabled === false ? 'disabled' : ''}>Pay Later / Confirm Later${cfg.payLaterEnabled === false ? ' — Not Available at this moment' : ''}</option>
           </select>
+          <div id="${prefix}_methodStatusNote" style="margin-top:6px;font-size:0.78rem;display:grid;gap:3px;">
+            ${cfg.payOnlineEnabled === false ? '<span style="color:#fca5a5;font-weight:700;">• Online Payment: Not Available at this moment</span>' : ''}
+            ${cfg.payCashEnabled === false ? '<span style="color:#fca5a5;font-weight:700;">• Cash at Counter: Not Available at this moment</span>' : ''}
+            ${cfg.payLaterEnabled === false ? '<span style="color:#fca5a5;font-weight:700;">• Pay Later: Not Available at this moment</span>' : ''}
+          </div>
         </div>
 
         <div id="${prefix}_onlineBox">
@@ -549,7 +593,12 @@
   };
 
   window._acPayMethodChanged = function (prefix) {
-    const method = document.getElementById(`${prefix}_method`)?.value || 'Online UPI';
+    const selEl = document.getElementById(`${prefix}_method`);
+    if (selEl && selEl.selectedOptions[0] && selEl.selectedOptions[0].disabled) {
+      const firstAvail = [...selEl.options].find(o => !o.disabled);
+      if (firstAvail) selEl.value = firstAvail.value;
+    }
+    const method = selEl?.value || 'Online UPI';
     const onlineBox = document.getElementById(`${prefix}_onlineBox`);
     const errEl = document.getElementById(`${prefix}_err`);
     if (errEl) errEl.textContent = '';
@@ -655,21 +704,26 @@
     wrap.id = 'acCustPhotoBox';
     wrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:8px;';
     wrap.innerHTML = `
-      <img id="acCustAvatarImg" src="${rootPrefix}assets/anowar-profile.webp" alt="Profile Photo" style="width:68px;height:68px;border-radius:50%;object-fit:cover;border:2px solid var(--cyan);box-shadow:0 0 16px rgba(0,229,255,0.28);">
+      <div id="acCustAvatarSlot" style="width:68px;height:68px;border-radius:50%;border:2px dashed rgba(148,163,184,0.45);background:rgba(15,23,42,0.55);display:grid;place-items:center;overflow:hidden;color:#94a3b8;font-size:0.68rem;font-weight:700;">No Photo</div>
       <label class="btn btn-ghost btn-sm" style="padding:4px 10px;font-size:0.72rem;cursor:pointer;">
-        📷 Change Photo
+        📷 Upload Photo
         <input id="acCustPhotoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
       </label>
     `;
     sideCard.prepend(wrap);
 
+    const setAvatarUrl = (url) => {
+      const slot = document.getElementById('acCustAvatarSlot');
+      if (slot && url) {
+        slot.style.border = '2px solid var(--cyan)';
+        slot.innerHTML = `<img src="${url}" alt="Profile Photo" style="width:100%;height:100%;object-fit:cover;">`;
+      }
+    };
+
     if (window.supabaseClient) {
       supabaseClient.auth.getUser().then(({ data }) => {
-        const u = data?.user;
-        const savedAvatar = u?.user_metadata?.avatar_url;
-        if (savedAvatar && document.getElementById('acCustAvatarImg')) {
-          document.getElementById('acCustAvatarImg').src = savedAvatar;
-        }
+        const savedAvatar = data?.user?.user_metadata?.avatar_url;
+        if (savedAvatar) setAvatarUrl(savedAvatar);
       }).catch(() => {});
     }
 
@@ -678,7 +732,7 @@
       if (!f || !window.supabaseClient) return;
       const reader = new FileReader();
       reader.onload = () => {
-        if (document.getElementById('acCustAvatarImg')) document.getElementById('acCustAvatarImg').src = reader.result;
+        setAvatarUrl(reader.result);
       };
       reader.readAsDataURL(f);
 
@@ -691,7 +745,7 @@
       if (!error) {
         const pubUrl = supabaseClient.storage.from('notice-images').getPublicUrl(path).data.publicUrl;
         await supabaseClient.auth.updateUser({ data: { avatar_url: pubUrl } });
-        if (document.getElementById('acCustAvatarImg')) document.getElementById('acCustAvatarImg').src = pubUrl;
+        setAvatarUrl(pubUrl);
       }
     });
   };
@@ -707,4 +761,33 @@
       window.acInitCustomerPhotoUpload();
     }
   });
+
+  window.acEnforceGlobalServicePause = async function () {
+    const cfg = await window.acFetchLiveUpiConfig();
+    if (!cfg.allServicesOff) return false;
+    const reason = cfg.offReason || 'Please use all services on working time.';
+    const reopen = cfg.reopenTime ? `<div style="margin-top:6px;font-size:0.86rem;color:#fde68a;">🕒 Reopen / Next Available Time: <strong>${cfg.reopenTime}</strong></div>` : '';
+    const noticeHtml = `
+      <div id="acGlobalPauseBanner" class="alert show error" style="margin-bottom:18px;padding:16px;border-radius:14px;">
+        <div style="font-size:1rem;font-weight:900;">⏸️ All Services Temporarily Off</div>
+        <div style="margin-top:6px;font-size:0.92rem;">${reason}</div>
+        ${reopen}
+      </div>
+    `;
+    const mainEl = document.querySelector('main') || document.body;
+    if (!document.getElementById('acGlobalPauseBanner')) {
+      mainEl.insertAdjacentHTML('afterbegin', noticeHtml);
+    }
+    const grid = document.getElementById('servicesGrid');
+    if (grid) {
+      grid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;padding:28px;"><h3>⏸️ Services Off</h3><p style="margin-top:8px;">${reason}</p>${reopen}</div>`;
+    }
+    document.querySelectorAll('form button[type="submit"]').forEach(b => { b.disabled = true; });
+    return true;
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => { window.acEnforceGlobalServicePause().catch(() => {}); }, 250);
+  });
+
 })();

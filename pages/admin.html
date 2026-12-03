@@ -253,6 +253,29 @@
                 <input id="admUpiQrFile" type="file" accept="image/png,image/jpeg,image/webp" onchange="handleAdminQrFileUpload(event)">
                 <input id="admUpiQrUrlInput" type="hidden">
               </div>
+              
+              <div style="margin:14px 0;padding:12px;border-radius:12px;background:rgba(5,11,24,0.75);border:1px solid var(--border);">
+                <strong style="display:block;font-size:0.82rem;color:var(--cyan);margin-bottom:8px;">Payment Options Availability (OFF করলে "Not Available at this moment" দেখাবে):</strong>
+                <div style="display:grid;gap:6px;">
+                  <label class="check-item"><input id="admPayOnlineToggle" type="checkbox" checked><span>Online Payment Enabled</span></label>
+                  <label class="check-item"><input id="admPayCashToggle" type="checkbox" checked><span>Cash at Counter Enabled</span></label>
+                  <label class="check-item"><input id="admPayLaterToggle" type="checkbox" checked><span>Pay Later Enabled</span></label>
+                </div>
+              </div>
+
+              <div style="margin:14px 0;padding:12px;border-radius:12px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.32);">
+                <strong style="display:block;font-size:0.84rem;color:#fca5a5;margin-bottom:8px;">⏸️ All Services Global OFF / Working Time Lock:</strong>
+                <label class="check-item" style="margin-bottom:10px;"><input id="admAllServicesOffToggle" type="checkbox"><span>Turn OFF All Services on Website (Night / Break / Maintenance)</span></label>
+                <div class="field" style="margin-bottom:8px;">
+                  <label>Custom Off Reason / Working Time Message</label>
+                  <input id="admOffReasonInput" placeholder="Please use all services on working time.">
+                </div>
+                <div class="field" style="margin-bottom:0;">
+                  <label>কখন অন হবে / Reopen Time (Optional)</label>
+                  <input id="admReopenTimeInput" placeholder="e.g. Tomorrow 9:00 AM / Day time">
+                </div>
+              </div>
+    
               <button type="submit" class="btn btn-primary" style="width:100%">💾 Save QR &amp; UPI Settings</button>
               <div id="admUpiSaveMsg" class="alert"></div>
             </form>
@@ -1558,6 +1581,12 @@
       if (idEl && !idEl.value) idEl.value = cfg.upiId || 'anowarali0499@ptyes';
       if (payEl && !payEl.value) payEl.value = cfg.payeeName || 'Anowar Creation';
       if (urlEl) urlEl.value = cfg.qrImgUrl || '';
+      if (document.getElementById('admPayOnlineToggle')) document.getElementById('admPayOnlineToggle').checked = cfg.payOnlineEnabled !== false;
+      if (document.getElementById('admPayCashToggle')) document.getElementById('admPayCashToggle').checked = cfg.payCashEnabled !== false;
+      if (document.getElementById('admPayLaterToggle')) document.getElementById('admPayLaterToggle').checked = cfg.payLaterEnabled !== false;
+      if (document.getElementById('admAllServicesOffToggle')) document.getElementById('admAllServicesOffToggle').checked = !!cfg.allServicesOff;
+      if (document.getElementById('admOffReasonInput')) document.getElementById('admOffReasonInput').value = cfg.offReason || 'Please use all services on working time.';
+      if (document.getElementById('admReopenTimeInput')) document.getElementById('admReopenTimeInput').value = cfg.reopenTime || '';
       previewAdminUpiQr();
     }
 
@@ -1587,10 +1616,16 @@
       const upiId = document.getElementById('admUpiIdInput').value.trim();
       const payeeName = document.getElementById('admUpiPayeeInput').value.trim() || 'Anowar Creation';
       const qrImgUrl = document.getElementById('admUpiQrUrlInput').value.trim();
+      const payOnlineEnabled = document.getElementById('admPayOnlineToggle')?.checked !== false;
+      const payCashEnabled = document.getElementById('admPayCashToggle')?.checked !== false;
+      const payLaterEnabled = document.getElementById('admPayLaterToggle')?.checked !== false;
+      const allServicesOff = !!document.getElementById('admAllServicesOffToggle')?.checked;
+      const offReason = (document.getElementById('admOffReasonInput')?.value || '').trim() || 'Please use all services on working time.';
+      const reopenTime = (document.getElementById('admReopenTimeInput')?.value || '').trim();
       const msg = document.getElementById('admUpiSaveMsg');
       msg.className = 'alert show info'; msg.textContent = 'Saving QR & UPI settings...';
 
-      window.acSaveLocalUpiConfig({ upiId, qrImgUrl, payeeName });
+      window.acSaveLocalUpiConfig({ upiId, qrImgUrl, payeeName, payOnlineEnabled, payCashEnabled, payLaterEnabled, allServicesOff, offReason, reopenTime });
       const { error } = await supabaseClient.from('portal_services').upsert({
         service_key: 'ac-upi-config',
         name: payeeName,
@@ -1598,7 +1633,7 @@
         icon: '💳',
         price: 0,
         price_unit: 'config',
-        price_details: { upi_id: upiId, qr_image_url: qrImgUrl, payee_name: payeeName },
+        price_details: { upi_id: upiId, qr_image_url: qrImgUrl, payee_name: payeeName, payOnlineEnabled, payCashEnabled, payLaterEnabled, allServicesOff, offReason, reopenTime },
         is_active: false,
         is_custom: false,
         sort_order: 999,
