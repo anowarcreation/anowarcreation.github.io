@@ -33,23 +33,64 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../config/supabase.js"></script>
   <script>
-    const redirectParam = new URLSearchParams(window.location.search).get('redirect');
-    const nextUrl = redirectParam || '../pages/dashboard.html';
-    = await supabaseClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: new URL(nextUrl, window.location.href).href, queryParams: { prompt: 'select_account' } } });
-      if (error) { msg.className = 'alert show error'; msg.textContent = error.message; }
+    function resolveNextUrl() {
+      const raw = new URLSearchParams(window.location.search).get('redirect');
+      if (!raw) return '../pages/dashboard.html';
+      try {
+        const decoded = decodeURIComponent(raw);
+        if (decoded.startsWith('http://') || decoded.startsWith('https://')) {
+          const u = new URL(decoded);
+          if (u.origin === window.location.origin && !u.pathname.includes('/auth/login.html')) {
+            return u.pathname + u.search + u.hash;
+          }
+          return '../pages/dashboard.html';
+        }
+        if (!decoded.includes('auth/login.html')) return decoded;
+      } catch (_) {}
+      return '../pages/dashboard.html';
     }
+
+    const nextUrl = resolveNextUrl();
+
+    if (window.location.hash.includes('type=recovery') || window.location.search.includes('code=')) {
+      window.location.replace('reset-password.html' + window.location.search + window.location.hash);
+    }
+
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const email = document.getElementById('email').value.trim().toLowerCase();
       const password = document.getElementById('password').value;
-      const msg = document.getElementById('msg'), btn = document.getElementById('loginBtn');
-      btn.disabled = true; msg.className = 'alert show info'; msg.textContent = 'Signing in...';
-      const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
-      if (error) { btn.disabled = false; msg.className = 'alert show error'; msg.textContent = error.message; return; }
-      msg.className = 'alert show success'; msg.textContent = 'Login successful!';
-      setTimeout(() => { window.location.href = nextUrl; }, 450);
+      const msg = document.getElementById('msg');
+      const btn = document.getElementById('loginBtn');
+
+      btn.disabled = true;
+      msg.className = 'alert show info';
+      msg.textContent = 'Signing in...';
+
+      try {
+        await supabaseClient.auth.signOut({ scope: 'local' }).catch(() => {});
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) {
+          btn.disabled = false;
+          msg.className = 'alert show error';
+          msg.textContent = error.message || 'Invalid email or password.';
+          return;
+        }
+        if (!data?.session || !data?.user) {
+          btn.disabled = false;
+          msg.className = 'alert show error';
+          msg.textContent = 'Login session could not be created. Please verify your email or try again.';
+          return;
+        }
+        msg.className = 'alert show success';
+        msg.textContent = 'Login successful! Opening portal...';
+        window.location.assign(nextUrl);
+      } catch (err) {
+        btn.disabled = false;
+        msg.className = 'alert show error';
+        msg.textContent = err?.message || 'Network or login error. Please try again.';
+      }
     });
-    (async () => { const { data } = await supabaseClient.auth.getSession(); if (data?.session?.user) window.location.href = nextUrl; })();
   </script>
 </body>
 </html>
