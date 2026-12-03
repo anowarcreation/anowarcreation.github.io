@@ -48,6 +48,7 @@
           <div class="field"><label>Date of Birth *</label><input id="dlDob" type="date" required></div>
         </div>
         <div class="field"><label>Additional Notes</label><textarea id="dlNotes" rows="2"></textarea></div>
+        <div id="dlPayHost"></div>
         <button id="dlBtn" class="btn btn-primary" type="submit" style="width:100%">Request DL PDF →</button>
       </form>
       <div id="dlMsg" class="alert"></div>
@@ -84,5 +85,13 @@
     });
   </script>
     
-</body>
+
+        <script>
+          document.addEventListener('DOMContentLoaded', () => {
+            if (window.acAttachPaymentBlock) {
+              window.acAttachPaymentBlock('dlPayHost', { prefix: 'dlPay', amount: 0, note: 'DL PDF Service' });
+            }
+          });
+        </script>
+        </body>
 </html>

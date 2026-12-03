@@ -62,6 +62,7 @@
             <div class="field"><label>Payment Screenshot (Optional)</label><input id="reqPayProof" type="file" accept="image/*"></div>
           </div>
         </div>
+        <div id="reqPayHost"></div>
         <button id="reqSubmitBtn" class="btn btn-primary" type="submit" style="width:100%">Submit Request →</button>
       </form>
       <div id="reqMsg" class="alert"></div>
@@ -108,6 +109,7 @@
         const pb = document.getElementById('srvPriceBanner');
         pb.style.display = 'block';
         pb.innerHTML = `💰 <strong>Service Charge:</strong> ₹${activeService.price} (${escHtml(activeService.price_unit || 'per service')})`;
+        if (window.acUpdatePaymentQrAmount) window.acUpdatePaymentQrAmount('reqPay', Number(activeService.price) || 0, activeService.name);
       }
 
       const fields = activeService.fields || [
@@ -201,5 +203,13 @@
       setTimeout(acToggleReqPayment, 350);
     });
   </script>
-</body>
+
+        <script>
+          document.addEventListener('DOMContentLoaded', () => {
+            if (window.acAttachPaymentBlock) {
+              window.acAttachPaymentBlock('reqPayHost', { prefix: 'reqPay', amount: Number(activeService?.price) || 0, note: activeService?.name });
+            }
+          });
+        </script>
+        </body>
 </html>

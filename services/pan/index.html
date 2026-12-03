@@ -72,6 +72,7 @@
         </div>
         <div class="field"><label>Existing PAN / Acknowledgement Number</label><input id="panNumber" placeholder="ABCDE1234F"></div>
         <div class="field"><label>Address / Additional Details</label><textarea id="panNotes" rows="3" placeholder="Enter address or extra instructions..."></textarea></div>
+        <div id="panPayHost"></div>
         <button id="panBtn" class="btn btn-primary" type="submit" style="width:100%">Submit PAN Request →</button>
       </form>
       <div id="panMsg" class="alert"></div>
@@ -133,5 +134,13 @@
     });
   </script>
     
-</body>
+
+        <script>
+          document.addEventListener('DOMContentLoaded', () => {
+            if (window.acAttachPaymentBlock) {
+              window.acAttachPaymentBlock('panPayHost', { prefix: 'panPay', amount: 0, note: 'PAN Card Service' });
+            }
+          });
+        </script>
+        </body>
 </html>

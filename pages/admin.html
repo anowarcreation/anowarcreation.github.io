@@ -116,6 +116,7 @@
       <div class="adm-group">Overview</div>
       <button type="button" class="adm-nav-btn active" onclick="showTab('tabOverview', this)"><span>🏠 Executive Dashboard</span></button>
       <button type="button" class="adm-nav-btn" onclick="showTab('tabOrders', this)"><span>📋 Orders &amp; Applications</span><span id="badgeOrders" class="adm-badge-cnt">0</span></button>
+      <button type="button" class="adm-nav-btn" onclick="showTab('tabPayment', this);renderAdminPaymentTab()"><span>💳 Payment</span><span id="badgePayments" class="adm-badge-cnt">0</span></button>
 
       <div class="adm-group">Service &amp; Price Control</div>
       <button type="button" class="adm-nav-btn" onclick="showTab('tabServices', this)"><span>🛠️ Services &amp; Pricing (34+)</span><span id="badgeServices" class="adm-badge-cnt">34</span></button>
@@ -230,6 +231,67 @@
         </div>
       </section>
 
+      
+      <!-- TAB 2B: PAYMENT QR SETTINGS & UTR / SCREENSHOT VERIFICATION -->
+      <section id="tabPayment" class="adm-section">
+        <div class="grid-2" style="margin-top:0;margin-bottom:20px;">
+          <div class="form-panel">
+            <span class="pill" style="margin-bottom:8px">💳 UPI QR &amp; ID SETTINGS</span>
+            <h2 style="font-size:1.28rem;margin-bottom:6px">Update / Change Payment QR Code &amp; UPI ID</h2>
+            <p style="color:var(--muted);font-size:0.83rem;margin-bottom:14px">এখানে আপনার UPI ID ও (ঐচ্ছিকভাবে) QR কোডের ছবি সেট করলে সব সার্ভিস ফর্মে QR কোডের ওপরে UPI ID সহ দেখাবে।</p>
+            <form id="adminUpiConfigForm">
+              <div class="field">
+                <label>UPI ID *</label>
+                <input id="admUpiIdInput" required placeholder="e.g. anowarali0499@ptyes" oninput="previewAdminUpiQr()">
+              </div>
+              <div class="field">
+                <label>Payee / Merchant Name</label>
+                <input id="admUpiPayeeInput" value="Anowar Creation" oninput="previewAdminUpiQr()">
+              </div>
+              <div class="field">
+                <label>Custom QR Code Image (Optional — নাহলে UPI ID থেকে অটো QR তৈরি হবে)</label>
+                <input id="admUpiQrFile" type="file" accept="image/png,image/jpeg,image/webp" onchange="handleAdminQrFileUpload(event)">
+                <input id="admUpiQrUrlInput" type="hidden">
+              </div>
+              <button type="submit" class="btn btn-primary" style="width:100%">💾 Save QR &amp; UPI Settings</button>
+              <div id="admUpiSaveMsg" class="alert"></div>
+            </form>
+          </div>
+
+          <div class="form-panel" style="text-align:center;">
+            <span class="pill" style="margin-bottom:8px">👁️ LIVE QR PREVIEW</span>
+            <h2 style="font-size:1.25rem;margin-bottom:10px">Customer Form QR Preview</h2>
+            <div id="admQrPreviewBox"></div>
+          </div>
+        </div>
+
+        <div class="form-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+            <div>
+              <h2 style="font-size:1.28rem;">✅ Customer Payment Verification (UTR / Screenshot)</h2>
+              <p style="color:var(--muted);font-size:0.83rem;">গ্রাহকের পাঠানো UTR বা Screenshot দেখে পেমেন্ট <strong>Confirm</strong> অথবা <strong>Decline</strong> করুন।</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="reloadAllData()">↻ Refresh</button>
+          </div>
+          <div class="tbl-wrap">
+            <table class="adm-tbl">
+              <thead>
+                <tr>
+                  <th>Order ID</th>
+                  <th>Customer</th>
+                  <th>Service</th>
+                  <th>Amount</th>
+                  <th>Payment / UTR</th>
+                  <th>Screenshot</th>
+                  <th>Payment Action</th>
+                </tr>
+              </thead>
+              <tbody id="adminPaymentVerifyBody"><tr><td colspan="7">Loading payments...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    
       <!-- TAB 3: SERVICES & PRICING MASTER CONTROLLER -->
       <section id="tabServices" class="adm-section">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px">
@@ -545,6 +607,7 @@
   <script src="../config/supabase.js"></script>
   <script src="../js/portal-core.js"></script>
   <script src="../js/services-catalog.js"></script>
+  <script src="../js/site-upgrades.js"></script>
   <script>
     const ADMIN_EMAIL = 'anowarali2707@outlook.com';
     const STATUS_LIST = ['Application Submitted', 'Under Process', 'Successfully Completed', 'Declined', 'Rejected'];
@@ -618,6 +681,7 @@
       renderMailPluginSubscribers();
       await loadNoticeAndTickerAdmin();
       await loadBannersAdmin();
+      await renderAdminPaymentTab();
       } catch (err) {
         console.error('Admin reload error:', err);
       }
@@ -1373,6 +1437,138 @@
       }
     });
 
+    
+    // --- PAYMENT TAB: QR SETTINGS + CONFIRM / DECLINE ---
+    async function loadAdminUpiConfigIntoForm() {
+      const cfg = await window.acFetchLiveUpiConfig();
+      const idEl = document.getElementById('admUpiIdInput');
+      const payEl = document.getElementById('admUpiPayeeInput');
+      const urlEl = document.getElementById('admUpiQrUrlInput');
+      if (idEl && !idEl.value) idEl.value = cfg.upiId || 'anowarali0499@ptyes';
+      if (payEl && !payEl.value) payEl.value = cfg.payeeName || 'Anowar Creation';
+      if (urlEl) urlEl.value = cfg.qrImgUrl || '';
+      previewAdminUpiQr();
+    }
+
+    function previewAdminUpiQr() {
+      const upiId = document.getElementById('admUpiIdInput')?.value?.trim() || '';
+      const payee = document.getElementById('admUpiPayeeInput')?.value?.trim() || 'Anowar Creation';
+      const qrImg = document.getElementById('admUpiQrUrlInput')?.value?.trim() || '';
+      window.acRenderUpiQr('admQrPreviewBox', upiId, payee, 0, 'Anowar Creation Payment', qrImg);
+    }
+
+    async function handleAdminQrFileUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const msg = document.getElementById('admUpiSaveMsg');
+      msg.className = 'alert show info'; msg.textContent = 'Uploading custom QR image...';
+      const path = `qr-codes/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const { data, error } = await supabaseClient.storage.from('notice-images').upload(path, file, { contentType: file.type, upsert: true });
+      if (error) { msg.className = 'alert show error'; msg.textContent = 'Upload failed: ' + error.message; return; }
+      const pubUrl = supabaseClient.storage.from('notice-images').getPublicUrl(data.path).data.publicUrl;
+      document.getElementById('admUpiQrUrlInput').value = pubUrl;
+      msg.className = 'alert show success'; msg.textContent = '✓ QR image uploaded! Click Save QR & UPI Settings to apply.';
+      previewAdminUpiQr();
+    }
+
+    document.getElementById('adminUpiConfigForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const upiId = document.getElementById('admUpiIdInput').value.trim();
+      const payeeName = document.getElementById('admUpiPayeeInput').value.trim() || 'Anowar Creation';
+      const qrImgUrl = document.getElementById('admUpiQrUrlInput').value.trim();
+      const msg = document.getElementById('admUpiSaveMsg');
+      msg.className = 'alert show info'; msg.textContent = 'Saving QR & UPI settings...';
+
+      window.acSaveLocalUpiConfig({ upiId, qrImgUrl, payeeName });
+      const { error } = await supabaseClient.from('portal_services').upsert({
+        service_key: 'ac-upi-config',
+        name: payeeName,
+        description: 'Portal UPI ID & QR Configuration',
+        icon: '💳',
+        price: 0,
+        price_unit: 'config',
+        price_details: { upi_id: upiId, qr_image_url: qrImgUrl, payee_name: payeeName },
+        is_active: false,
+        is_custom: false,
+        sort_order: 999,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'service_key' });
+
+      if (error) {
+        msg.className = 'alert show success';
+        msg.textContent = '✓ Saved locally & active on this browser. (SQL run থাকলে সব ব্রাউজারে সিঙ্ক হবে।)';
+      } else {
+        msg.className = 'alert show success';
+        msg.textContent = '✓ UPI ID ও QR কোড সেভ হয়েছে! এখন সব সার্ভিস ফর্মে দেখাবে।';
+      }
+      previewAdminUpiQr();
+    });
+
+    async function setPaymentDecision(orderId, decision) {
+      const o = allOrders.find(x => String(x.order_id) === String(orderId));
+      const baseMethod = String(o?.payment_method || 'UPI').replace(/\s*\((Payment Confirmed|Payment Declined|Paid Verified)\)/gi, '').trim();
+      const tag = decision === 'confirm' ? 'Payment Confirmed' : 'Payment Declined';
+      const { error } = await supabaseClient.from('orders').update({
+        payment_method: `${baseMethod} (${tag})`
+      }).eq('order_id', orderId);
+      if (error) return alert('Error: ' + error.message);
+      await reloadAllData();
+    }
+
+    async function renderAdminPaymentTab() {
+      await loadAdminUpiConfigIntoForm();
+      const body = document.getElementById('adminPaymentVerifyBody');
+      if (!body) return;
+      const badgeEl = document.getElementById('badgePayments');
+      const payList = allOrders.filter(o => o.payment_method || Number(o.amount) > 0 || /\[PayProof:/i.test(String(o.requirement || '')));
+      if (badgeEl) badgeEl.textContent = payList.length;
+
+      if (!payList.length) {
+        body.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:20px;">No payment records yet.</td></tr>';
+        return;
+      }
+
+      const rows = await Promise.all(payList.map(async o => {
+        const oid = escHtml(o.order_id);
+        const rawReq = String(o.requirement || '');
+        const utrFromReq = (rawReq.match(/(?:UTR|Payment UTR):\s*([A-Za-z0-9_-]+)/i) || [])[1] || '';
+        const proofMatch = rawReq.match(/\[PayProof:\s*([^\]]+)\]/);
+        let proofHtml = '<span style="color:var(--muted);font-size:0.78rem;">No screenshot</span>';
+        if (proofMatch && proofMatch[1]) {
+          const url = await signedStorageUrl('pdf-orders', proofMatch[1].trim());
+          if (url) proofHtml = `<a href="${url}" target="_blank" style="color:#fcd34d;font-weight:700;">🖼️ Open Screenshot ↗</a>`;
+        }
+        const pm = String(o.payment_method || 'N/A');
+        const isConf = /confirmed|paid verified/i.test(pm);
+        const isDec = /declined/i.test(pm);
+        const badge = isConf
+          ? '<span class="status-badge completed">✓ Confirmed</span>'
+          : (isDec ? '<span class="status-badge rejected">✕ Declined</span>' : '<span class="status-badge process">⏳ Pending</span>');
+
+        return `
+          <tr>
+            <td><strong>${oid}</strong></td>
+            <td><strong>${escHtml(o.customer_name || '—')}</strong><div style="font-size:0.76rem;color:var(--cyan);">${escHtml(o.phone || '')}</div></td>
+            <td>${escHtml(o.service || '—')}</td>
+            <td><strong>₹${Number(o.amount) || 0}</strong></td>
+            <td>
+              <div>${escHtml(pm)}</div>
+              ${utrFromReq ? `<div style="font-size:0.76rem;color:#67e8f9;">UTR: <code>${escHtml(utrFromReq)}</code></div>` : ''}
+              <div style="margin-top:4px;">${badge}</div>
+            </td>
+            <td>${proofHtml}</td>
+            <td>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" onclick="setPaymentDecision('${oid}', 'confirm')">✓ Confirm</button>
+                <button type="button" class="btn btn-ghost btn-sm" style="color:#fca5a5;" onclick="setPaymentDecision('${oid}', 'decline')">✕ Decline</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }));
+      body.innerHTML = rows.join('');
+    }
+    
     // --- WALK-IN ORDER ---
     document.getElementById('walkinForm').addEventListener('submit', async (e) => {
       e.preventDefault();

@@ -51,6 +51,7 @@
           <div class="field"><label>Course &amp; Department</label><input id="schCourse"></div>
         </div>
         <div class="field"><label>Additional Details</label><textarea id="schNotes" rows="3"></textarea></div>
+        <div id="schPayHost"></div>
         <button id="schBtn" class="btn btn-primary" type="submit" style="width:100%">Submit Scholarship Request →</button>
       </form>
       <div id="schMsg" class="alert"></div>
@@ -88,5 +89,13 @@
     });
   </script>
     
-</body>
+
+        <script>
+          document.addEventListener('DOMContentLoaded', () => {
+            if (window.acAttachPaymentBlock) {
+              window.acAttachPaymentBlock('schPayHost', { prefix: 'schPay', amount: 0, note: 'Scholarship Service' });
+            }
+          });
+        </script>
+        </body>
 </html>

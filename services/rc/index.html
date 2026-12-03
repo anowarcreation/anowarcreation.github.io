@@ -48,6 +48,7 @@
           <div class="field"><label>Chassis / Engine Last 5 Digits</label><input id="rcChassis"></div>
         </div>
         <div class="field"><label>Additional Notes</label><textarea id="rcNotes" rows="2"></textarea></div>
+        <div id="rcPayHost"></div>
         <button id="rcBtn" class="btn btn-primary" type="submit" style="width:100%">Request RC PDF →</button>
       </form>
       <div id="rcMsg" class="alert"></div>
@@ -85,5 +86,13 @@
     });
   </script>
     
-</body>
+
+        <script>
+          document.addEventListener('DOMContentLoaded', () => {
+            if (window.acAttachPaymentBlock) {
+              window.acAttachPaymentBlock('rcPayHost', { prefix: 'rcPay', amount: 0, note: 'RC PDF Service' });
+            }
+          });
+        </script>
+        </body>
 </html>

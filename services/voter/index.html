@@ -72,6 +72,7 @@
         </div>
         <div class="field"><label>Full Address</label><textarea id="voterAddr" rows="2" placeholder="Village/Town, Post Office, District, PIN"></textarea></div>
         <div class="field"><label>Additional Details</label><textarea id="voterNotes" rows="2" placeholder="Any extra instructions..."></textarea></div>
+        <div id="voterPayHost"></div>
         <button id="voterBtn" class="btn btn-primary" type="submit" style="width:100%">Submit Voter Request →</button>
       </form>
       <div id="voterMsg" class="alert"></div>
@@ -133,5 +134,13 @@
     });
   </script>
     
-</body>
+
+        <script>
+          document.addEventListener('DOMContentLoaded', () => {
+            if (window.acAttachPaymentBlock) {
+              window.acAttachPaymentBlock('voterPayHost', { prefix: 'voterPay', amount: 0, note: 'Voter Service' });
+            }
+          });
+        </script>
+        </body>
 </html>

@@ -58,6 +58,7 @@
         <div id="themeGrid" class="theme-grid"></div>
         <div style="display:grid;gap:10px">
           <button type="button" class="btn btn-primary" onclick="printFrontPage()">🖨️ Download / Print A4 PDF</button>
+          <div id="fpmPayHost"></div>
           <button id="orderFpmBtn" type="button" class="btn btn-ghost" onclick="orderFrontPage()">🛒 Submit Front Page Order to Admin</button>
         </div>
         <div id="fpmMsg" class="alert"></div>
@@ -153,7 +154,15 @@
     function printFrontPage() {
       const paperHtml = document.getElementById('a4Paper').outerHTML, styles = document.querySelector('style').innerHTML, w = window.open('', '_blank');
       if (!w) return alert('Allow popups to print/download PDF.');
-      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Assignment Front Page</title><style>@page{size:A4 portrait;margin:0}body{margin:0;background:#fff}${styles}.a4-paper{width:210mm!important;height:297mm!important;max-width:none!important;box-shadow:none!important}</style></head><body>${paperHtml}<script>window.onload=()=>setTimeout(()=>window.print(),350)<\/script></body></html>`);
+      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Assignment Front Page</title><style>@page{size:A4 portrait;margin:0}body{margin:0;background:#fff}${styles}.a4-paper{width:210mm!important;height:297mm!important;max-width:none!important;box-shadow:none!important}</style></head><body>${paperHtml}<script>window.onload=()=>setTimeout(()=>window.print(),350)<\/script>
+        <script>
+          document.addEventListener('DOMContentLoaded', () => {
+            if (window.acAttachPaymentBlock) {
+              window.acAttachPaymentBlock('fpmPayHost', { prefix: 'fpmPay', amount: 0, note: 'Front Page Maker' });
+            }
+          });
+        </script>
+        </body></html>`);
       w.document.close();
     }
     async function orderFrontPage() {

@@ -56,6 +56,7 @@
           <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:10px;font-size:1.15rem"><span>Total Amount</span><strong id="totalText" style="color:#10b981">₹0</strong></div>
         </div>
         <div id="upiBox" class="alert info" style="display:none;margin-bottom:14px"><strong>UPI ID:</strong> <code>anowarali0499@ptyes</code> — <a id="upiDeepLink" href="#" style="color:var(--cyan);text-decoration:underline;font-weight:700">Pay via UPI App →</a></div>
+        <div id="printPayHost"></div>
         <button id="printBtn" class="btn btn-primary" type="submit" style="width:100%">Confirm &amp; Upload PDF Print Order →</button>
       </form>
       <div id="printMsg" class="alert"></div>
@@ -98,6 +99,7 @@
       document.getElementById('pageCount').textContent = detectedPages;
       document.getElementById('rateText').textContent = `₹${rate} / page`;
       document.getElementById('totalText').textContent = `₹${totalAmount}`;
+      if (window.acUpdatePaymentQrAmount) window.acUpdatePaymentQrAmount('printPay', totalAmount, 'SNU PDF Print');
       document.getElementById('upiDeepLink').href = `upi://pay?pa=anowarali0499@ptyes&pn=${encodeURIComponent('Anowar Creation')}&am=${totalAmount.toFixed(2)}&cu=INR`;
     }
     document.getElementById('payMethod').addEventListener('change', (e) => { document.getElementById('upiBox').style.display = e.target.value === 'UPI' ? 'block' : 'none'; });
@@ -131,5 +133,13 @@
     });
   </script>
     
-</body>
+
+        <script>
+          document.addEventListener('DOMContentLoaded', () => {
+            if (window.acAttachPaymentBlock) {
+              window.acAttachPaymentBlock('printPayHost', { prefix: 'printPay', amount: totalAmount, note: 'SNU PDF Print' });
+            }
+          });
+        </script>
+        </body>
 </html>
