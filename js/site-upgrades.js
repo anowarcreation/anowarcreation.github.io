@@ -3,10 +3,12 @@
   const UPI_ID_KEY = 'ac_admin_upi_id';
   const UPI_QR_IMG_KEY = 'ac_admin_upi_qr_img';
   const UPI_PAYEE_KEY = 'ac_admin_upi_payee';
+  const DEFAULT_UPI_ID = 'anowarali0499@ptyes';
   const isSubDir = /\/(pages|services|auth)(\/|$)/.test(window.location.pathname);
   const rootPrefix = isSubDir ? '../' : '';
 
   let cachedUpiConfig = null;
+  const activeCountdowns = {};
 
   function getSavedTheme() {
     try { return localStorage.getItem(THEME_KEY) || 'dark'; } catch (_) { return 'dark'; }
@@ -27,7 +29,7 @@
   };
 
   window.acGetStoredUpiConfig = function () {
-    if (cachedUpiConfig) return cachedUpiConfig;
+    if (cachedUpiConfig && (cachedUpiConfig.upiId || cachedUpiConfig.qrImgUrl)) return cachedUpiConfig;
     let upiId = '';
     let qrImgUrl = '';
     let payeeName = 'Anowar Creation';
@@ -36,19 +38,23 @@
       qrImgUrl = localStorage.getItem(UPI_QR_IMG_KEY) || '';
       payeeName = localStorage.getItem(UPI_PAYEE_KEY) || 'Anowar Creation';
     } catch (_) {}
-    return { upiId, qrImgUrl, payeeName };
+    return {
+      upiId: upiId || DEFAULT_UPI_ID,
+      qrImgUrl: qrImgUrl || '',
+      payeeName: payeeName || 'Anowar Creation'
+    };
   };
 
   window.acSaveLocalUpiConfig = function ({ upiId, qrImgUrl, payeeName }) {
     cachedUpiConfig = {
-      upiId: (upiId || '').trim(),
+      upiId: (upiId || DEFAULT_UPI_ID).trim(),
       qrImgUrl: (qrImgUrl || '').trim(),
       payeeName: (payeeName || 'Anowar Creation').trim()
     };
     try {
-      if (typeof upiId === 'string') localStorage.setItem(UPI_ID_KEY, upiId.trim());
-      if (typeof qrImgUrl === 'string') localStorage.setItem(UPI_QR_IMG_KEY, qrImgUrl.trim());
-      if (typeof payeeName === 'string') localStorage.setItem(UPI_PAYEE_KEY, (payeeName || 'Anowar Creation').trim());
+      localStorage.setItem(UPI_ID_KEY, cachedUpiConfig.upiId);
+      localStorage.setItem(UPI_QR_IMG_KEY, cachedUpiConfig.qrImgUrl);
+      localStorage.setItem(UPI_PAYEE_KEY, cachedUpiConfig.payeeName);
     } catch (_) {}
   };
 
@@ -63,16 +69,12 @@
         .maybeSingle();
       if (!error && data && data.price_details && typeof data.price_details === 'object') {
         const cfg = {
-          upiId: String(data.price_details.upi_id || localCfg.upiId || '').trim(),
+          upiId: String(data.price_details.upi_id || localCfg.upiId || DEFAULT_UPI_ID).trim(),
           qrImgUrl: String(data.price_details.qr_image_url || localCfg.qrImgUrl || '').trim(),
           payeeName: String(data.price_details.payee_name || data.name || localCfg.payeeName || 'Anowar Creation').trim()
         };
         cachedUpiConfig = cfg;
-        try {
-          if (cfg.upiId) localStorage.setItem(UPI_ID_KEY, cfg.upiId);
-          if (cfg.qrImgUrl) localStorage.setItem(UPI_QR_IMG_KEY, cfg.qrImgUrl);
-          if (cfg.payeeName) localStorage.setItem(UPI_PAYEE_KEY, cfg.payeeName);
-        } catch (_) {}
+        window.acSaveLocalUpiConfig(cfg);
         return cfg;
       }
     } catch (_) {}
@@ -109,43 +111,69 @@
       .ac-mobile-bottom-nav span.ico { font-size: 1.05rem; line-height: 1; }
     }
     .ac-pay-panel {
-      margin: 14px 0 18px;
-      padding: 16px;
+      margin: 16px 0 18px;
+      padding: 18px;
       border-radius: 16px;
-      background: rgba(7, 15, 34, 0.92);
-      border: 1px solid rgba(0, 229, 255, 0.32);
+      background: rgba(7, 15, 34, 0.94);
+      border: 1px solid rgba(0, 229, 255, 0.36);
     }
-    html[data-ac-theme="light"] .ac-pay-panel { background: #f8fafc; border-color: rgba(2, 132, 199, 0.28); }
+    html[data-ac-theme="light"] .ac-pay-panel { background: #f8fafc; border-color: rgba(2, 132, 199, 0.3); }
+    .ac-timer-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.18), rgba(239, 68, 68, 0.16));
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+      font-size: 0.85rem;
+      font-weight: 800;
+      margin-bottom: 12px;
+    }
+    html[data-ac-theme="light"] .ac-timer-banner { background: #fef3c7; color: #92400e; border-color: #f59e0b; }
+    .ac-timer-clock {
+      font-family: 'Space Grotesk', monospace;
+      font-size: 1rem;
+      padding: 3px 10px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.35);
+      color: #fff;
+      letter-spacing: 1px;
+    }
+    html[data-ac-theme="light"] .ac-timer-clock { background: #92400e; color: #fff; }
     .ac-qr-card {
-      margin-top: 12px;
       padding: 16px;
       border-radius: 14px;
-      background: rgba(3, 9, 22, 0.95);
-      border: 1px dashed rgba(0, 229, 255, 0.45);
+      background: rgba(3, 9, 22, 0.96);
+      border: 1.5px dashed rgba(0, 229, 255, 0.48);
       text-align: center;
     }
     html[data-ac-theme="light"] .ac-qr-card { background: #ffffff; border-color: #0284c7; }
     .ac-upi-top-label {
       display: inline-block;
-      padding: 5px 12px;
+      padding: 6px 14px;
       border-radius: 999px;
-      background: rgba(0, 229, 255, 0.14);
-      border: 1px solid rgba(0, 229, 255, 0.35);
+      background: rgba(0, 229, 255, 0.15);
+      border: 1px solid rgba(0, 229, 255, 0.38);
       color: #67e8f9;
-      font-size: 0.85rem;
+      font-size: 0.88rem;
       font-weight: 800;
       margin-bottom: 8px;
+      user-select: all;
     }
     html[data-ac-theme="light"] .ac-upi-top-label { background: #e0f2fe; color: #0369a1; border-color: #7dd3fc; }
     .ac-qr-card img {
-      width: 196px;
-      height: 196px;
+      width: 205px;
+      height: 205px;
       border-radius: 12px;
       background: #ffffff;
       padding: 8px;
       margin: 8px auto;
       display: block;
       object-fit: contain;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     }
   `;
   document.head.appendChild(styleEl);
@@ -248,34 +276,58 @@
     if (m) m.style.display = 'none';
   };
 
+  window.acStartPaymentCountdown = function (prefix) {
+    const timerEl = document.getElementById(`${prefix}_timerClock`);
+    const bannerEl = document.getElementById(`${prefix}_timerBanner`);
+    if (!timerEl) return;
+    if (activeCountdowns[prefix]) clearInterval(activeCountdowns[prefix]);
+    let remaining = 5 * 60; // 5 minutes in seconds
+    if (bannerEl) bannerEl.style.display = 'flex';
+    const renderTick = () => {
+      const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+      const s = String(remaining % 60).padStart(2, '0');
+      timerEl.textContent = `${m}:${s}`;
+      if (remaining <= 0) {
+        clearInterval(activeCountdowns[prefix]);
+        timerEl.textContent = '00:00';
+        const qrBox = document.getElementById(`${prefix}_qrBox`);
+        if (qrBox) {
+          qrBox.insertAdjacentHTML('afterbegin', '<div style="color:#fca5a5;font-size:0.8rem;margin-bottom:8px;">⚠️ Session expired. <button type="button" class="btn btn-ghost btn-sm" onclick="window.acStartPaymentCountdown('' + prefix + '');window.acUpdatePaymentQrAmount('' + prefix + '')">↻ Regenerate QR</button></div>');
+        }
+      }
+      remaining -= 1;
+    };
+    renderTick();
+    activeCountdowns[prefix] = setInterval(renderTick, 1000);
+  };
+
+  // Renders QR with UPI ID prominently written on top + amount-specific QR + Pay via UPI button below
   window.acRenderUpiQr = function (containerId, upiId, payeeName, amount, orderNote, customQrImg) {
     const box = document.getElementById(containerId);
     if (!box) return;
-    const cleanUpi = (upiId || '').trim();
+    const cleanUpi = (upiId || DEFAULT_UPI_ID).trim();
     const cleanCustomQr = (customQrImg || '').trim();
     const amt = Math.max(0, Number(amount) || 0);
 
-    if (!cleanUpi && !cleanCustomQr) {
-      box.innerHTML = `<div class="ac-qr-card"><div style="font-size:0.84rem;color:#fcd34d;">⚠️ Admin Panel-এর <strong>Payment</strong> মেনু থেকে আপনার UPI ID সেট করলে এখানে QR কোড দেখাবে।</div></div>`;
-      return;
-    }
-
-    const upiUri = cleanUpi
-      ? `upi://pay?pa=${encodeURIComponent(cleanUpi)}&pn=${encodeURIComponent(payeeName || 'Anowar Creation')}&am=${amt > 0 ? amt.toFixed(2) : ''}&cu=INR&tn=${encodeURIComponent(orderNote || 'Anowar Creation Order')}`
-      : '';
-    const qrSrc = cleanCustomQr || `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(upiUri)}`;
+    const upiUri = `upi://pay?pa=${encodeURIComponent(cleanUpi)}&pn=${encodeURIComponent(payeeName || 'Anowar Creation')}${amt > 0 ? `&am=${amt.toFixed(2)}` : ''}&cu=INR&tn=${encodeURIComponent(orderNote || 'Anowar Creation Order')}`;
+    const qrSrc = cleanCustomQr || `https://api.qrserver.com/v1/create-qr-code/?size=230x230&data=${encodeURIComponent(upiUri)}`;
 
     box.innerHTML = `
       <div class="ac-qr-card">
-        <div class="ac-upi-top-label">UPI ID: ${cleanUpi || 'Configured QR'}</div>
-        <div style="font-size:0.84rem;font-weight:800;color:#00e5ff;">📱 Scan &amp; Pay ${amt > 0 ? '₹' + amt : 'via Any UPI App'}</div>
-        <img src="${qrSrc}" alt="Payment QR Code">
-        <div style="font-size:0.78rem;opacity:0.85;">Payee: <strong>${payeeName || 'Anowar Creation'}</strong></div>
-        ${upiUri ? `<div style="margin-top:8px;"><a class="btn btn-primary btn-sm" href="${upiUri}">⚡ Open UPI App to Pay</a></div>` : ''}
+        <div class="ac-upi-top-label">UPI ID: ${cleanUpi}</div>
+        <div style="font-size:0.92rem;font-weight:800;color:#00e5ff;margin-bottom:4px;">
+          ${amt > 0 ? `💰 Pay Exact Amount: ₹${amt}` : '📱 Scan & Pay via Any UPI App'}
+        </div>
+        <img src="${qrSrc}" alt="UPI QR Code" onerror="this.src='https://api.qrserver.com/v1/create-qr-code/?size=230x230&data=${encodeURIComponent(upiUri)}'">
+        <div style="font-size:0.78rem;opacity:0.85;margin-bottom:10px;">Payee: <strong>${payeeName || 'Anowar Creation'}</strong></div>
+        <a class="btn btn-primary" href="${upiUri}" style="width:100%;max-width:290px;">
+          ⚡ ${amt > 0 ? `Pay ₹${amt} via UPI App` : 'Pay via UPI App'} →
+        </a>
       </div>
     `;
   };
 
+  // Injects unified Payment Selector + 5-min Countdown + QR (with UPI ID on top + Pay via UPI below) + UTR + Screenshot upload
   window.acAttachPaymentBlock = async function (targetId, opts = {}) {
     const host = document.getElementById(targetId);
     if (!host) return;
@@ -285,16 +337,23 @@
     host.innerHTML = `
       <div class="ac-pay-panel" id="${prefix}_panel">
         <div class="field" style="margin-bottom:10px;">
-          <label>💳 Payment Method *</label>
+          <label>💳 Payment Option *</label>
           <select id="${prefix}_method" onchange="window._acPayMethodChanged('${prefix}')">
-            <option value="Online UPI">Online Payment (QR Code + UTR / Screenshot)</option>
+            <option value="Online UPI">Online Payment (UPI QR + UTR / Screenshot)</option>
             <option value="Cash">Cash at Counter</option>
             <option value="Pay Later">Pay Later / Confirm Later</option>
           </select>
         </div>
+
         <div id="${prefix}_onlineBox">
+          <div id="${prefix}_timerBanner" class="ac-timer-banner">
+            <span>⏱️ Complete Online Payment within</span>
+            <span id="${prefix}_timerClock" class="ac-timer-clock">05:00</span>
+          </div>
+
           <div id="${prefix}_qrBox"></div>
-          <div class="form-grid" style="margin-top:12px;margin-bottom:0;">
+
+          <div class="form-grid" style="margin-top:14px;margin-bottom:0;">
             <div class="field" style="margin-bottom:0;">
               <label>Enter UTR / Transaction No.</label>
               <input id="${prefix}_utr" placeholder="e.g. 432198765432">
@@ -309,10 +368,10 @@
     `;
 
     host.dataset.prefix = prefix;
-    host.dataset.upiId = cfg.upiId || '';
+    host.dataset.upiId = cfg.upiId || DEFAULT_UPI_ID;
     host.dataset.qrImg = cfg.qrImgUrl || '';
     host.dataset.payee = cfg.payeeName || 'Anowar Creation';
-    host.dataset.amount = String(opts.amount || 0);
+    host.dataset.amount = String(Number(opts.amount) || 0);
     host.dataset.note = opts.note || 'Anowar Creation Service';
 
     window._acPayMethodChanged(prefix);
@@ -322,7 +381,12 @@
     const method = document.getElementById(`${prefix}_method`)?.value || 'Online UPI';
     const onlineBox = document.getElementById(`${prefix}_onlineBox`);
     if (onlineBox) onlineBox.style.display = method === 'Online UPI' ? 'block' : 'none';
-    if (method === 'Online UPI') window.acUpdatePaymentQrAmount(prefix);
+    if (method === 'Online UPI') {
+      window.acUpdatePaymentQrAmount(prefix);
+      window.acStartPaymentCountdown(prefix);
+    } else if (activeCountdowns[prefix]) {
+      clearInterval(activeCountdowns[prefix]);
+    }
   };
 
   window.acUpdatePaymentQrAmount = function (prefix, newAmount, newNote) {
@@ -331,7 +395,7 @@
     if (typeof newAmount !== 'undefined') host.dataset.amount = String(Number(newAmount) || 0);
     if (typeof newNote !== 'undefined') host.dataset.note = String(newNote || 'Anowar Creation Service');
     const cfg = window.acGetStoredUpiConfig();
-    const upiId = cfg.upiId || host.dataset.upiId || '';
+    const upiId = cfg.upiId || host.dataset.upiId || DEFAULT_UPI_ID;
     const qrImg = cfg.qrImgUrl || host.dataset.qrImg || '';
     const payee = cfg.payeeName || host.dataset.payee || 'Anowar Creation';
     const amt = Number(host.dataset.amount) || 0;

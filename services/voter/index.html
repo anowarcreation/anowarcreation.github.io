@@ -127,7 +127,10 @@
       if (notes) parts.push('Notes: ' + notes);
       btn.disabled = true; msg.className = 'alert show info'; msg.textContent = 'Submitting...';
       try {
-        const orderId = await submitServiceOrder({ service: 'Voter Services - ' + type, customerName: name, phone, requirement: parts.join(' | ') || type });
+        const payInfo = window.acExtractPaymentData ? await window.acExtractPaymentData('voterPay') : { paymentMethod: 'Pay Later', proofPath: '', summaryText: '' };
+        const srvAmt = Number(window._acCurrentSrvPrice || 0);
+        const proofTag = payInfo.proofPath ? ` [PayProof: ${payInfo.proofPath}]` : '';
+        const orderId = await submitServiceOrder({ amount: srvAmt, paymentMethod: payInfo.paymentMethod, service: 'Voter Services - ' + type, customerName: name, phone, requirement: (parts.join(' | ') || type ) + (payInfo.summaryText ? " | " + payInfo.summaryText : "") + proofTag });
         msg.className = 'alert show success'; msg.innerHTML = `<strong>Submitted!</strong> Appointment No: <b>${orderId}</b>. <a href="../../pages/orders.html" style="text-decoration:underline;font-weight:700">Track Order →</a>`;
         e.target.reset();
       } catch (err) { msg.className = 'alert show error'; msg.textContent = err.message; } finally { btn.disabled = false; }

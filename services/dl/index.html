@@ -78,7 +78,10 @@
       const msg = document.getElementById('dlMsg'), btn = document.getElementById('dlBtn');
       btn.disabled = true; msg.className = 'alert show info'; msg.textContent = 'Submitting...';
       try {
-        const orderId = await submitServiceOrder({ service: 'DL PDF', customerName: name, phone, requirement: `DL No: ${dlNum} | DOB: ${dob}` + (notes ? ` | Notes: ${notes}` : '') });
+        const payInfo = window.acExtractPaymentData ? await window.acExtractPaymentData('dlPay') : { paymentMethod: 'Pay Later', proofPath: '', summaryText: '' };
+        const srvAmt = Number(window._acCurrentSrvPrice || 0);
+        const proofTag = payInfo.proofPath ? ` [PayProof: ${payInfo.proofPath}]` : '';
+        const orderId = await submitServiceOrder({ amount: srvAmt, paymentMethod: payInfo.paymentMethod, service: 'DL PDF', customerName: name, phone, requirement: `DL No: ${dlNum} | DOB: ${dob}` + (notes ? ` | Notes: ${notes}` : '') });
         msg.className = 'alert show success'; msg.innerHTML = `<strong>Submitted!</strong> Appointment No: <b>${orderId}</b>. <a href="../../pages/orders.html" style="text-decoration:underline;font-weight:700">Track Order →</a>`;
         e.target.reset();
       } catch (err) { msg.className = 'alert show error'; msg.textContent = err.message; } finally { btn.disabled = false; }

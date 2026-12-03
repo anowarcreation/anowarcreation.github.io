@@ -25,7 +25,6 @@
         <a class="btn btn-ghost btn-sm" href="../../pages/orders.html">📦 My Orders</a>
         <a class="btn btn-primary btn-sm" href="../../pages/dashboard.html">← Back to Dashboard</a>
       </div>
-      <a class="btn btn-ghost btn-sm page-header-back" href="../../pages/dashboard.html">← Back to Dashboard</a>
     </div>
   </header>
 
@@ -37,7 +36,7 @@
         <p id="srvSub">Complete the form below to submit your request.</p>
       </div>
     </div>
-    
+
     <section class="form-panel" style="max-width:740px;margin:0 auto">
       <div id="srvPriceBanner" class="alert show info" style="margin-top:0;margin-bottom:18px;display:none"></div>
       <form id="dynServiceForm">
@@ -47,27 +46,11 @@
         </div>
         <div id="dynamicFieldsContainer"></div>
         <div class="field"><label>Additional Notes / Instructions</label><textarea id="reqExtra" rows="3" placeholder="Any extra details or instructions..."></textarea></div>
-        <div class="field"><label>Payment Option *</label>
-          <select id="reqPayMethod" onchange="acToggleReqPayment()">
-            <option value="Online UPI">Online Payment (UPI QR + UTR / Screenshot)</option>
-            <option value="Cash at Counter">Cash at Counter</option>
-            <option value="Pay Later">Pay Later / Confirm Later</option>
-          </select>
-        </div>
-        <div id="acOnlinePayBox" style="margin-bottom:14px;">
-          <div class="field"><label>Admin UPI ID (Edit if needed)</label><input id="reqUpiId" placeholder="e.g. anowarcreation@okaxis" oninput="acRefreshReqQr()"></div>
-          <div id="acUpiQrArea"></div>
-          <div class="form-grid" style="margin-top:10px;">
-            <div class="field"><label>UTR / Transaction Ref No.</label><input id="reqUtrNo" placeholder="12-digit UTR number"></div>
-            <div class="field"><label>Payment Screenshot (Optional)</label><input id="reqPayProof" type="file" accept="image/*"></div>
-          </div>
-        </div>
         <div id="reqPayHost"></div>
         <button id="reqSubmitBtn" class="btn btn-primary" type="submit" style="width:100%">Submit Request →</button>
       </form>
       <div id="reqMsg" class="alert"></div>
     </section>
-    
   </main>
 
   <footer class="site-footer">
@@ -82,13 +65,18 @@
   <script src="../../js/portal-core.js"></script>
   <script src="../../js/services-catalog.js"></script>
   <script src="../../js/site-upgrades.js"></script>
-  <script>document.addEventListener('DOMContentLoaded', () => loadLiveTickerAndNotice(false));</script>
-  
   <script>
     let activeService = null;
-    (async function initDynamicService() {
+    let currentUserObj = null;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      loadLiveTickerAndNotice(false);
+      if (window.acAttachPaymentBlock) {
+        await window.acAttachPaymentBlock('reqPayHost', { prefix: 'reqPay', amount: 0, note: 'Anowar Creation Service' });
+      }
       const u = await requireAuth('../../auth/login.html');
       if (!u) return;
+      currentUserObj = u;
       document.getElementById('reqName').value = u.user_metadata?.name || '';
       document.getElementById('reqPhone').value = u.user_metadata?.mobile_number || '';
 
@@ -105,11 +93,14 @@
         return;
       }
 
-      if (Number(activeService.price) > 0) {
+      const srvPrice = Number(activeService.price) || 0;
+      if (srvPrice > 0) {
         const pb = document.getElementById('srvPriceBanner');
         pb.style.display = 'block';
-        pb.innerHTML = `💰 <strong>Service Charge:</strong> ₹${activeService.price} (${escHtml(activeService.price_unit || 'per service')})`;
-        if (window.acUpdatePaymentQrAmount) window.acUpdatePaymentQrAmount('reqPay', Number(activeService.price) || 0, activeService.name);
+        pb.innerHTML = `💰 <strong>Service Charge:</strong> ₹${srvPrice} (${escHtml(activeService.price_unit || 'per service')})`;
+      }
+      if (window.acUpdatePaymentQrAmount) {
+        window.acUpdatePaymentQrAmount('reqPay', srvPrice, activeService.name);
       }
 
       const fields = activeService.fields || [
@@ -121,7 +112,7 @@
         }
         return `<div class="field"><label>${escHtml(f.label)}</label><input id="df_${escHtml(f.id)}" placeholder="${escHtml(f.placeholder || '')}" ${f.label.includes('*') ? 'required' : ''}></div>`;
       }).join('');
-    })();
+    });
 
     document.getElementById('dynServiceForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -142,74 +133,29 @@
 
       btn.disabled = true;
       msg.className = 'alert show info'; msg.textContent = 'Submitting request...';
-      const payChoice = document.getElementById('reqPayMethod')?.value || 'Pay Later';
-      const utrVal = document.getElementById('reqUtrNo')?.value?.trim() || '';
-      const proofFile = document.getElementById('reqPayProof')?.files?.[0];
-      let finalPayMethod = payChoice;
-      if (payChoice === 'Online UPI' && utrVal) {
-        finalPayMethod = `Online UPI (UTR: ${utrVal})`;
-        parts.push(`Payment UTR: ${utrVal}`);
-      }
-
       try {
-        let proofNote = '';
-        if (proofFile && window.supabaseClient) {
-          const { data: uData } = await supabaseClient.auth.getUser();
-          const uid = uData?.user?.id || 'guest';
-          const safeName = proofFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-          const upPath = `${uid}/payment-proofs/${Date.now()}-${safeName}`;
-          const { error: upErr } = await supabaseClient.storage.from('pdf-orders').upload(upPath, proofFile, { contentType: proofFile.type, upsert: true });
-          if (!upErr) {
-            proofNote = ` [PayProof: ${upPath}]`;
-            parts.push(`Payment Screenshot Uploaded`);
-          }
-        }
+        const payInfo = window.acExtractPaymentData
+          ? await window.acExtractPaymentData('reqPay', currentUserObj?.id)
+          : { paymentMethod: 'Pay Later', proofPath: '', summaryText: '' };
+        if (payInfo.summaryText) parts.push(payInfo.summaryText);
+        const proofNote = payInfo.proofPath ? ` [PayProof: ${payInfo.proofPath}]` : '';
+
         const orderId = await submitServiceOrder({
           service: activeService.name,
           customerName: name,
           phone,
           amount: Number(activeService.price) || 0,
-          paymentMethod: finalPayMethod,
+          paymentMethod: payInfo.paymentMethod,
           requirement: (parts.join(' | ') || activeService.name) + proofNote
         });
         msg.className = 'alert show success';
         msg.innerHTML = `<strong>Submitted Successfully!</strong> Order ID: <b>${orderId}</b>. <a href="../../pages/orders.html" style="text-decoration:underline;font-weight:700">Track in My Orders →</a>`;
         e.target.reset();
+        if (window._acPayMethodChanged) window._acPayMethodChanged('reqPay');
       } catch (err) {
         msg.className = 'alert show error'; msg.textContent = err.message;
       } finally { btn.disabled = false; }
     });
   </script>
-    
-
-  <script>
-    function acToggleReqPayment() {
-      const m = document.getElementById('reqPayMethod')?.value;
-      const box = document.getElementById('acOnlinePayBox');
-      if (box) box.style.display = m === 'Online UPI' ? 'block' : 'none';
-      if (m === 'Online UPI') acRefreshReqQr();
-    }
-    function acRefreshReqQr() {
-      const upiEl = document.getElementById('reqUpiId');
-      const upi = (upiEl?.value || localStorage.getItem('ac_admin_upi_id') || '').trim();
-      if (upi) try { localStorage.setItem('ac_admin_upi_id', upi); } catch (_) {}
-      const amt = Number(activeService?.price) || 0;
-      const srv = activeService?.name || 'Anowar Creation Service';
-      if (window.acRenderUpiQr) window.acRenderUpiQr('acUpiQrArea', upi, 'Anowar Creation', amt, srv);
-    }
-    document.addEventListener('DOMContentLoaded', () => {
-      const savedUpi = localStorage.getItem('ac_admin_upi_id') || '';
-      if (savedUpi && document.getElementById('reqUpiId')) document.getElementById('reqUpiId').value = savedUpi;
-      setTimeout(acToggleReqPayment, 350);
-    });
-  </script>
-
-        <script>
-          document.addEventListener('DOMContentLoaded', () => {
-            if (window.acAttachPaymentBlock) {
-              window.acAttachPaymentBlock('reqPayHost', { prefix: 'reqPay', amount: Number(activeService?.price) || 0, note: activeService?.name });
-            }
-          });
-        </script>
-        </body>
+</body>
 </html>

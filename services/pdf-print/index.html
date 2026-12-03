@@ -44,7 +44,7 @@
         <div class="field"><label>Upload PDF Document *</label><input id="pdfFile" type="file" accept="application/pdf" required onchange="analyzePdf()"><div id="pdfStatus" style="font-size:0.84rem;color:var(--cyan);margin-top:6px"></div></div>
         <div class="form-grid">
           <div class="field"><label>Print Type *</label><select id="printType" onchange="recalcPrint()"><option value="bw">Black &amp; White (₹5 / page)</option><option value="color">Colour (₹10 / page)</option></select></div>
-          <div class="field"><label>Payment Method *</label><select id="payMethod"><option value="COD">Cash on Delivery (COD at SNU)</option><option value="UPI">UPI Payment (anowarali0499@ptyes)</option></select></div>
+          <div class="field"><label>Delivery Campus *</label><input value="Sister Nivedita University (SNU)" readonly style="opacity:0.8"></div>
         </div>
         <div class="form-grid">
           <div class="field"><label>Student Name *</label><input id="stuName" required></div>
@@ -55,7 +55,7 @@
           <div style="display:flex;justify-content:space-between;margin-bottom:8px;color:var(--muted)"><span>Rate per Page</span><strong id="rateText" style="color:#fff">₹5 / page</strong></div>
           <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:10px;font-size:1.15rem"><span>Total Amount</span><strong id="totalText" style="color:#10b981">₹0</strong></div>
         </div>
-        <div id="upiBox" class="alert info" style="display:none;margin-bottom:14px"><strong>UPI ID:</strong> <code>anowarali0499@ptyes</code> — <a id="upiDeepLink" href="#" style="color:var(--cyan);text-decoration:underline;font-weight:700">Pay via UPI App →</a></div>
+        
         <div id="printPayHost"></div>
         <button id="printBtn" class="btn btn-primary" type="submit" style="width:100%">Confirm &amp; Upload PDF Print Order →</button>
       </form>
@@ -100,9 +100,9 @@
       document.getElementById('rateText').textContent = `₹${rate} / page`;
       document.getElementById('totalText').textContent = `₹${totalAmount}`;
       if (window.acUpdatePaymentQrAmount) window.acUpdatePaymentQrAmount('printPay', totalAmount, 'SNU PDF Print');
-      document.getElementById('upiDeepLink').href = `upi://pay?pa=anowarali0499@ptyes&pn=${encodeURIComponent('Anowar Creation')}&am=${totalAmount.toFixed(2)}&cu=INR`;
+      
     }
-    document.getElementById('payMethod').addEventListener('change', (e) => { document.getElementById('upiBox').style.display = e.target.value === 'UPI' ? 'block' : 'none'; });
+    
     (async () => {
       currentUser = await requireAuth('../../auth/login.html'); if (!currentUser) return;
       document.getElementById('stuName').value = currentUser.user_metadata?.name || '';
@@ -118,14 +118,16 @@
     document.getElementById('printForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const file = document.getElementById('pdfFile').files[0]; if (!file || detectedPages < 1) return alert('Select a PDF first.');
-      const name = document.getElementById('stuName').value.trim(), phone = document.getElementById('stuPhone').value.trim(), mode = document.getElementById('printType').value === 'color' ? 'Colour' : 'Black & White', payment = document.getElementById('payMethod').value;
+      const name = document.getElementById('stuName').value.trim(), phone = document.getElementById('stuPhone').value.trim(), mode = document.getElementById('printType').value === 'color' ? 'Colour' : 'Black & White';
       const msg = document.getElementById('printMsg'), btn = document.getElementById('printBtn');
       btn.disabled = true; msg.className = 'alert show info'; msg.textContent = 'Uploading PDF...';
       try {
         const orderId = 'AC-' + Math.floor(100000 + Math.random() * 900000), filePath = `${currentUser.id}/${orderId}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
         const { error: upErr } = await supabaseClient.storage.from('pdf-orders').upload(filePath, file, { contentType: 'application/pdf', upsert: false });
         if (upErr) throw upErr;
-        const { error: dbErr } = await supabaseClient.from('orders').insert({ user_id: currentUser.id, order_id: orderId, service: 'PDF Print', amount: totalAmount, payment_method: payment, customer_name: name, phone, requirement: `Pages: ${detectedPages} | ${mode} | File: ${file.name}`, status: 'Application Submitted', created_at: new Date().toISOString(), file_path: filePath });
+        const payInfo = window.acExtractPaymentData ? await window.acExtractPaymentData('printPay', currentUser.id) : { paymentMethod: 'Cash', proofPath: '', summaryText: '' };
+        const proofTag = payInfo.proofPath ? ` [PayProof: ${payInfo.proofPath}]` : '';
+        const { error: dbErr } = await supabaseClient.from('orders').insert({ user_id: currentUser.id, order_id: orderId, service: 'PDF Print', amount: totalAmount, payment_method: payInfo.paymentMethod, customer_name: name, phone, requirement: `Pages: ${detectedPages} | ${mode} | File: ${file.name}` + (payInfo.summaryText ? ` | ${payInfo.summaryText}` : '') + proofTag, status: 'Application Submitted', created_at: new Date().toISOString(), file_path: filePath });
         if (dbErr) throw dbErr;
         msg.className = 'alert show success'; msg.innerHTML = `<strong>Confirmed!</strong> Order ID: <b>${orderId}</b> (₹${totalAmount}). <a href="../../pages/orders.html" style="text-decoration:underline;font-weight:700">Track Order →</a>`;
         e.target.reset(); detectedPages = 0; recalcPrint();
