@@ -42,6 +42,33 @@
       background: rgba(20, 83, 45, 0.45); border: 1px solid rgba(74, 222, 128, 0.45);
       color: #dcfce7; font-size: 0.86rem;
     }
+    .monthly-rates-section {
+      margin-top: 26px; padding: 22px; border-radius: 18px;
+      background: rgba(7, 15, 34, 0.92); border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+    .rate-cards-3 {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 16px;
+    }
+    .rate-box {
+      padding: 18px; border-radius: 16px;
+      background: rgba(15, 23, 42, 0.9); border: 1.5px solid rgba(245, 158, 11, 0.32);
+      position: relative;
+    }
+    .rate-box.featured {
+      background: linear-gradient(145deg, rgba(180, 83, 9, 0.95), rgba(120, 53, 15, 0.98));
+      border-color: #fbbf24;
+    }
+    .rate-num {
+      font-family: 'Space Grotesk', sans-serif; font-size: 1.65rem; font-weight: 900; margin-top: 12px; color: #fff;
+    }
+    .rate-notes-2 {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px;
+    }
+    .rate-note-card {
+      padding: 13px 15px; border-radius: 12px;
+      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(148, 163, 184, 0.22);
+      font-size: 0.82rem; display: flex; align-items: center; gap: 10px;
+    }
     .bharsha-popup-backdrop {
       display: none; position: fixed; inset: 0; z-index: 1500;
       background: rgba(2, 6, 23, 0.8); backdrop-filter: blur(8px);
@@ -55,7 +82,7 @@
       position: relative;
     }
     @media (max-width: 920px) {
-      .bharsha-grid { grid-template-columns: 1fr; }
+      .bharsha-grid, .rate-cards-3, .rate-notes-2 { grid-template-columns: 1fr; }
       .bharsha-calc-panel { position: static; }
     }
   </style>
@@ -199,7 +226,7 @@
       <aside class="bharsha-calc-panel">
         <div class="cond-ico" style="margin-bottom:10px;">🧮</div>
         <h2 style="font-size:1.35rem;color:#fff;">Quick age and amount check</h2>
-        <p style="font-size:0.83rem;color:#fde68a;margin-bottom:14px;">Enter your name, date of birth and qualification to check eligibility as on 1 January 2027.</p>
+        <p style="font-size:0.83rem;color:#fde68a;margin-bottom:14px;">Enter your name, date of birth and qualification to see if your age fits and how much you could get.</p>
 
         <div class="field">
           <label style="color:#fef3c7;">Applicant Name *</label>
@@ -208,28 +235,70 @@
 
         <div class="field">
           <label style="color:#fef3c7;">Date of birth *</label>
-          <input id="bharshaDob" type="date" value="2005-12-25" required>
+          <input id="bharshaDob" type="date" required>
         </div>
 
         <div class="field">
           <label style="color:#fef3c7;">Highest qualification</label>
-          <select id="bharshaQual">
-            <option value="Madhyamik or equivalent">Madhyamik or equivalent</option>
-            <option value="Higher Secondary (10+2)">Higher Secondary (10+2)</option>
-            <option value="Graduate">Graduate</option>
-            <option value="Post Graduate & above">Post Graduate &amp; above</option>
+          <select id="bharshaQual" onchange="runBharshaCheck(false)">
+            <option value="Non-Graduate / Under-Graduate">Non-Graduate / Under-Graduate (Passed Madhyamik or equivalent)</option>
+            <option value="Graduate">Graduate (Completed a graduation degree)</option>
+            <option value="Government ITI">Government ITI (Doing or completed vocational certificate at Govt ITI)</option>
           </select>
         </div>
 
         <button type="button" class="btn btn-primary" style="width:100%;background:#f59e0b;color:#111827;font-weight:900;" onclick="runBharshaCheck(true)">🔍 Check</button>
 
-        <div id="bharshaResultBox" class="bharsha-result-box"></div>
+        <div id="bharshaResultBox" class="bharsha-result-box">Enter your Name and Date of birth, then click Check.</div>
 
         <a class="btn btn-ghost btn-sm" style="width:100%;margin-top:12px;" href="../request/index.html?key=govt-schemes">Proceed to Government Schemes Form →</a>
 
         <p style="font-size:0.74rem;color:#fde68a;opacity:0.85;margin-top:10px;">This is only a quick guide. Final eligibility is decided after application verification by the Department.</p>
       </aside>
     </div>
+
+    <!-- How much you get every month -->
+    <section class="monthly-rates-section">
+      <div style="text-align:center;">
+        <h2 style="font-family:'Space Grotesk',sans-serif;font-size:1.6rem;">How much you get <span style="color:#f59e0b;">every month</span></h2>
+        <p style="font-size:0.86rem;color:var(--muted);margin-top:4px;">The amount depends on your highest qualification.</p>
+      </div>
+
+      <div class="rate-cards-3">
+        <div class="rate-box">
+          <div class="cond-ico">🪪</div>
+          <strong style="display:block;margin-top:10px;font-size:1rem;">Non-Graduate / Under-Graduate</strong>
+          <div style="font-size:0.8rem;color:var(--muted);margin-top:4px;">Passed Madhyamik or an equivalent examination</div>
+          <div class="rate-num">₹1,500 <span style="font-size:0.82rem;font-weight:600;color:var(--muted);">/ month</span></div>
+        </div>
+
+        <div class="rate-box featured">
+          <span style="position:absolute;top:14px;right:14px;padding:3px 9px;border-radius:99px;background:rgba(0,0,0,0.28);color:#fef08a;font-size:0.7rem;font-weight:800;">Higher amount</span>
+          <div class="cond-ico">🎓</div>
+          <strong style="display:block;margin-top:10px;font-size:1rem;color:#fff;">Graduate</strong>
+          <div style="font-size:0.8rem;color:#fef3c7;margin-top:4px;">Completed a graduation degree</div>
+          <div class="rate-num">₹2,000 <span style="font-size:0.82rem;font-weight:600;color:#fef3c7;">/ month</span></div>
+        </div>
+
+        <div class="rate-box">
+          <div class="cond-ico">🔧</div>
+          <strong style="display:block;margin-top:10px;font-size:1rem;">Government ITI</strong>
+          <div style="font-size:0.8rem;color:var(--muted);margin-top:4px;">Doing or completed a vocational certificate course at a Government ITI</div>
+          <div class="rate-num">₹2,000 <span style="font-size:0.82rem;font-weight:600;color:var(--muted);">/ month</span></div>
+        </div>
+      </div>
+
+      <div class="rate-notes-2">
+        <div class="rate-note-card">
+          <span>₹</span>
+          <span>Money is sent by direct bank transfer, every month or at regular intervals, to a seeded account that is in your name only.</span>
+        </div>
+        <div class="rate-note-card">
+          <span>📅</span>
+          <span>You can receive support for up to five years, as long as you continue to meet all the eligibility conditions.</span>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- Result Pop-Up Modal -->
@@ -254,6 +323,13 @@
   <script src="../../js/services-catalog.js"></script>
   <script src="../../js/site-upgrades.js"></script>
   <script>
+    function getMonthlyAmountByQual(qual) {
+      const q = String(qual || '').toLowerCase();
+      if (q.includes('graduate') && !q.includes('non-graduate') && !q.includes('under-graduate')) return '₹2,000';
+      if (q.includes('iti')) return '₹2,000';
+      return '₹1,500';
+    }
+
     function updateCondProgress() {
       const total = document.querySelectorAll('.cond-card').length;
       const done = document.querySelectorAll('.cond-card.checked').length;
@@ -284,13 +360,20 @@
       const qual = document.getElementById('bharshaQual')?.value || '';
       const box = document.getElementById('bharshaResultBox');
 
+      const totalConds = document.querySelectorAll('.cond-card').length;
+      const checkedConds = document.querySelectorAll('.cond-card.checked').length;
+      const all7Matched = checkedConds === totalConds;
+
+      if (!dobVal) {
+        if (showPopup) {
+          alert('Please select your Date of birth.');
+          document.getElementById('bharshaDob')?.focus();
+        }
+        return;
+      }
       if (showPopup && !nameVal) {
         alert('Please enter your Name first.');
         document.getElementById('bharshaName')?.focus();
-        return;
-      }
-      if (!dobVal) {
-        box.innerHTML = 'Please select your Date of birth.';
         return;
       }
 
@@ -301,19 +384,27 @@
       if (mDiff < 0 || (mDiff === 0 && refDate.getDate() < dob.getDate())) age -= 1;
 
       const fitsAge = age >= 21 && age <= 45;
+      const isEligible = fitsAge && all7Matched;
       const displayName = nameVal || 'Applicant';
+      const monthlyAmt = getMonthlyAmountByQual(qual);
 
-      box.innerHTML = fitsAge
-        ? `<div style="font-weight:900;font-size:0.94rem;">Congratulation, ${escHtml(displayName)}! Age: ${age} years on 1 January 2027</div><div style="margin-top:4px;">The online Application will Start soon. We will inform you When It start. Have a nice day!</div>`
-        : `<div style="font-weight:900;font-size:0.94rem;color:#fca5a5;">Sorry, ${escHtml(displayName)}! (Age: ${age} years on 1 January 2027 — Not Eligible)</div><div style="margin-top:4px;">Eligible age is 21 to 45 years as on 1 January 2027.</div>`;
+      const reasons = [];
+      if (!fitsAge) reasons.push(`Age is ${age} years on 1 January 2027 (must be 21 to 45)`);
+      if (!all7Matched) reasons.push(`Conditions matched: ${checkedConds} of ${totalConds} (must be 7 of 7)`);
+
+      if (isEligible) {
+        box.innerHTML = `<div style="font-weight:900;font-size:0.94rem;">Congratulation, ${escHtml(displayName)}! Age: ${age} years on 1 January 2027 • Conditions: ${checkedConds}/${totalConds} (${monthlyAmt}/month)</div><div style="margin-top:4px;">The online Application will Start soon. We will inform you When It start. Have a nice day!</div>`;
+      } else {
+        box.innerHTML = `<div style="font-weight:900;font-size:0.94rem;color:#fca5a5;">Sorry, ${escHtml(displayName)}! Not Eligible (${checkedConds}/${totalConds} conditions matched)</div><div style="margin-top:4px;">${escHtml(reasons.join(' • '))}</div>`;
+      }
 
       if (showPopup) {
-        if (fitsAge) {
+        if (isEligible) {
           openBharshaPopup(`
             <div style="font-size:2.2rem;margin-bottom:8px;">🎉</div>
             <h2 style="font-size:1.5rem;color:#10b981;margin-bottom:8px;">Congratulation, ${escHtml(displayName)}!</h2>
             <p style="font-size:0.95rem;line-height:1.6;margin-bottom:8px;">
-              Your age is <strong>${age} years</strong> on 1 January 2027 (Qualification: <strong>${escHtml(qual)}</strong>).
+              Your age is <strong>${age} years</strong> on 1 January 2027 and all <strong>${checkedConds} of ${totalConds}</strong> conditions matched (<strong>${escHtml(qual)}</strong> — Eligible amount: <strong>${monthlyAmt}/month</strong>).
             </p>
             <p style="font-size:0.95rem;line-height:1.6;color:#fde68a;font-weight:700;">
               The online Application will Start soon.<br>
@@ -325,17 +416,28 @@
           openBharshaPopup(`
             <div style="font-size:2.2rem;margin-bottom:8px;">😔</div>
             <h2 style="font-size:1.5rem;color:#fca5a5;margin-bottom:8px;">Sorry, ${escHtml(displayName)}!</h2>
-            <p style="font-size:0.95rem;line-height:1.6;">
-              You are <strong>Not Eligible</strong> for BHARSHA Prokolpo (Calculated age on 1 January 2027: <strong>${age} years</strong>; required age is <strong>21 to 45</strong>).
+            <p style="font-size:0.95rem;line-height:1.6;margin-bottom:8px;">
+              You are <strong>Not Eligible</strong> for BHARSHA Prokolpo.
+            </p>
+            <p style="font-size:0.88rem;line-height:1.5;color:#fde68a;">
+              ${reasons.map(r => `• ${escHtml(r)}`).join('<br>')}
             </p>
           `);
         }
       }
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
       loadLiveTickerAndNotice(false);
-      runBharshaCheck(false);
+      // Check if Admin set login requirement OFF for this service (`ac_login_req_map`)
+      let loginReq = true;
+      try {
+        const map = JSON.parse(localStorage.getItem('ac_login_req_map') || '{}');
+        if (map['bharsha-eligibility'] === false) loginReq = false;
+      } catch (_) {}
+      if (loginReq && typeof requireAuth === 'function') {
+        await requireAuth('../../auth/login.html');
+      }
     });
   </script>
 </body>

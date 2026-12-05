@@ -940,6 +940,31 @@
 
     // --- SERVICES & PRICING MASTER CONTROL ---
 
+
+    function getServiceLoginReq(key) {
+      try {
+        const map = JSON.parse(localStorage.getItem('ac_login_req_map') || '{}');
+        if (typeof map[key] === 'boolean') return map[key];
+      } catch (_) {}
+      return true;
+    }
+
+    function toggleServiceLoginReq(key) {
+      let map = {};
+      try { map = JSON.parse(localStorage.getItem('ac_login_req_map') || '{}'); } catch (_) {}
+      const cur = getServiceLoginReq(key);
+      map[key] = !cur;
+      try { localStorage.setItem('ac_login_req_map', JSON.stringify(map)); } catch (_) {}
+      renderAdminServicesGrid();
+      const msg = document.getElementById('adminSrvMsg');
+      if (msg) {
+        msg.className = 'alert show success';
+        msg.textContent = !cur
+          ? `✓ Login Required: ON — "${key}" ব্যবহার করতে লগইন করতে হবে।`
+          : `✓ Login Required: OFF — "${key}" লগইন ছাড়াই ব্যবহার করা যাবে।`;
+      }
+    }
+    
     function openEditServiceModal(key) {
       const s = allServices.find(x => x.service_key === key);
       if (!s) return;
@@ -1036,10 +1061,13 @@
               <button type="button" class="btn ${s.is_active ? 'btn-ghost' : 'btn-primary'} btn-sm" style="flex:1" onclick="toggleServiceState('${k}', ${idx})">${s.is_active ? '🔒 Close' : '✅ Open'}</button>
               <button type="button" class="btn btn-primary btn-sm" onclick="saveServiceRate('${k}')">💾 Save Rate</button>
             </div>
-            <div style="display:flex;gap:6px;">
+            <div style="display:flex;gap:6px;margin-bottom:6px;">
               <button type="button" class="btn btn-about btn-sm" style="flex:1" onclick="openEditServiceModal('${k}')">✏️ Edit</button>
               <button type="button" class="btn btn-ghost btn-sm" style="flex:1;color:#fca5a5;border-color:rgba(239,68,68,0.35)" onclick="deletePortalService('${k}')">🗑️ Delete</button>
             </div>
+            <button type="button" class="btn ${getServiceLoginReq(s.service_key) ? 'btn-primary' : 'btn-ghost'} btn-sm" style="width:100%;font-size:0.74rem;" onclick="toggleServiceLoginReq('${k}')">
+              ${getServiceLoginReq(s.service_key) ? '🔐 Login Required: ON (Click for No-Login)' : '🔓 Login Required: OFF (No Login Needed)'}
+            </button>
           </article>
         `;
       }).join('');
