@@ -854,6 +854,7 @@
           else if (modeParam.includes('correction')) matched = all.find(s => s.service_key === 'voter-new-correction');
           else matched = all.find(s => s.service_key === 'voter-pdf');
         } else if (path.includes('/services/scholarship/')) matched = all.find(s => s.service_key === 'scholarship');
+        else if (path.includes('/services/signature-validation/')) matched = all.find(s => s.service_key === 'electronic-signature-validation') || all.find(s => s.service_key === 'pdf-signature-validate');
       }
 
       if (matched) {

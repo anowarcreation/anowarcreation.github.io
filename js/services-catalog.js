@@ -497,6 +497,34 @@
 
     // Certificates & Support
     {
+      service_key: 'bharsha-eligibility',
+      category: 'certificates',
+      icon: '🏛️',
+      name: 'Eligibility Cheak ( BHARSHA Prokolpo )',
+      subtitle: '7-Point Check & Age Calculator (1 Jan 2027)',
+      description: 'Check eligibility conditions and age (21–45 as on 1 Jan 2027) for BHARSHA Prokolpo under Government Schemes.',
+      price: 0,
+      price_unit: 'free check',
+      accent: 'amber',
+      is_active: true,
+      dedicated_url: '../services/bharsha-eligibility/index.html',
+      public_url: 'services/bharsha-eligibility/index.html'
+    },
+    {
+      service_key: 'electronic-signature-validation',
+      category: 'certificates',
+      icon: '✍️',
+      name: 'Signature Validation (Electronic)',
+      subtitle: 'Income Certificate, Aadhaar & Govt PDFs',
+      description: 'Validate electronic/digital signatures on Income Certificate, Aadhaar PDF & other documents with PDF password support.',
+      price: 0,
+      price_unit: 'per document',
+      accent: 'cyan',
+      is_active: true,
+      dedicated_url: '../services/signature-validation/index.html',
+      public_url: 'services/signature-validation/index.html'
+    },
+    {
       service_key: 'lms-certificate',
       category: 'certificates',
       icon: '🏅',

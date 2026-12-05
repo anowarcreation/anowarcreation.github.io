@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Electronic Signature Validation | Anowar Creation</title>
+  <link rel="icon" type="image/webp" href="../../assets/anowar-logo.webp">
+  <link rel="stylesheet" href="../../css/modern-ui.css">
+</head>
+<body>
+  <div id="liveTicker" class="ac-ticker" hidden>
+    <span class="ac-ticker-badge">📢 LIVE UPDATE</span>
+    <div class="ac-ticker-viewport"><div id="liveTickerTrack" class="ac-ticker-track"></div></div>
+  </div>
+
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="brand" href="../../pages/dashboard.html">
+        <img src="../../assets/anowar-logo.webp" alt="Anowar Creation Logo">
+        <div>
+          <div class="brand-title">ANOWAR <span>CREATION</span></div>
+          <span class="brand-sub">✍️ ELECTRONIC SIGNATURE VALIDATION</span>
+        </div>
+      </a>
+      <div class="nav-actions">
+        <a class="btn btn-ghost btn-sm" href="../../pages/orders.html">📦 My Orders</a>
+        <a class="btn btn-primary btn-sm" href="../../pages/dashboard.html">← Back to Dashboard</a>
+      </div>
+      <a class="btn btn-ghost btn-sm page-header-back" href="../../pages/dashboard.html">← Back to Dashboard</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <span class="pill">✍️ ELECTRONIC SIGNATURE VALIDATION</span>
+        <h1 id="srvHeading">Electronic Signature Validation</h1>
+        <p id="srvSub">Validate digital / electronic signatures on Income Certificate, Aadhaar PDF, PAN PDF &amp; Govt Certificates — with PDF password unlock support.</p>
+      </div>
+    </div>
+
+    <section class="form-panel" style="max-width:740px;margin:0 auto">
+      <div class="alert show info" style="margin-top:0;margin-bottom:18px">
+        🔐 <strong>Digital Signature Check:</strong> Upload your PDF document (Income Certificate, Aadhaar PDF, etc.). If the PDF is password-protected, enter the PDF password below.
+      </div>
+
+      <form id="sigValForm">
+        <div class="form-grid">
+          <div class="field"><label>Applicant Full Name *</label><input id="svName" required placeholder="Enter full name"></div>
+          <div class="field"><label>Mobile / WhatsApp Number *</label><input id="svPhone" type="tel" required placeholder="+91XXXXXXXXXX"></div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label>Document Type *</label>
+            <select id="svDocType" required>
+              <option value="Income Certificate">Income Certificate (E-Signature / DSC)</option>
+              <option value="Aadhaar PDF">Aadhaar PDF (Green Tick Signature)</option>
+              <option value="PAN PDF">e-PAN PDF Signature</option>
+              <option value="Caste / Domicile Certificate">Caste / Domicile / Other Govt Certificate</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Upload PDF Document *</label>
+            <input id="svPdfFile" type="file" accept="application/pdf" required onchange="inspectSigPdf()">
+          </div>
+        </div>
+
+        <div id="svPwdFieldBox" class="field">
+          <label id="svPwdLabel">PDF Password (Required if PDF is password-protected)</label>
+          <input id="svPdfPassword" type="text" placeholder="Enter PDF password if locked (e.g. 1234 or ABCD1999)">
+        </div>
+
+        <div id="svPdfInspectBox" class="alert" style="margin-top:0;margin-bottom:14px;"></div>
+
+        <div class="field">
+          <label>Additional Notes / Instructions</label>
+          <textarea id="svNotes" rows="2" placeholder="Any extra details or signer information..."></textarea>
+        </div>
+
+        <div id="svPayHost"></div>
+        <button id="svSubmitBtn" class="btn btn-primary" type="submit" style="width:100%">Submit for Signature Validation →</button>
+      </form>
+      <div id="svMsg" class="alert"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>© <span data-year></span> Anowar Creation</span>
+      <a href="../../pages/support.html" style="color:var(--cyan)">Need help? Message Admin →</a>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../../config/supabase.js"></script>
+  <script src="../../js/portal-core.js"></script>
+  <script src="../../js/services-catalog.js"></script>
+  <script src="../../js/site-upgrades.js"></script>
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script>
+    let currentUser = null;
+    let srvCharge = 0;
+
+    async function inspectSigPdf() {
+      const file = document.getElementById('svPdfFile')?.files?.[0];
+      const pwdInput = document.getElementById('svPdfPassword');
+      const pwdLabel = document.getElementById('svPwdLabel');
+      const inspectBox = document.getElementById('svPdfInspectBox');
+      if (!file) return;
+
+      const pwd = (pwdInput?.value || '').trim();
+      inspectBox.className = 'alert show info';
+      inspectBox.textContent = 'Checking PDF & digital signature structure...';
+
+      try {
+        const buf = await file.arrayBuffer();
+        const rawText = new TextDecoder('latin1').decode(buf.slice(0, Math.min(buf.byteLength, 250000)));
+        const hasSigField = /\/Sig|\/ByteRange|adbe\.pkcs7/i.test(rawText);
+
+        try {
+          const doc = await PDFLib.PDFDocument.load(buf, pwd ? { password: pwd } : undefined);
+          const pages = doc.getPageCount();
+          if (pwdLabel) pwdLabel.textContent = 'PDF Password (Optional — PDF already unlocked)';
+          if (pwdInput) pwdInput.required = false;
+          inspectBox.className = 'alert show success';
+          inspectBox.innerHTML = `✓ <strong>PDF Ready:</strong> ${pages} page(s) • ${hasSigField ? '<strong>Electronic/Digital Signature detected</strong>' : 'Document ready for signature verification'}.`;
+        } catch (loadErr) {
+          const errStr = String(loadErr?.message || loadErr || '').toLowerCase();
+          const needsPwd = errStr.includes('encrypt') || errStr.includes('password');
+          if (needsPwd) {
+            if (pwdLabel) pwdLabel.innerHTML = '🔒 <strong>PDF Password Required * (এই PDF-টিতে Password দেওয়া আছে)</strong>';
+            if (pwdInput) {
+              pwdInput.required = true;
+              pwdInput.focus();
+            }
+            inspectBox.className = 'alert show error';
+            inspectBox.innerHTML = pwd
+              ? '⚠️ <strong>Wrong PDF Password!</strong> সঠিক PDF Password লিখে আবার চেষ্টা করুন।'
+              : '🔒 <strong>Password Protected PDF:</strong> এই PDF খুলতে <strong>PDF Password</strong> দিন।';
+          } else {
+            inspectBox.className = 'alert show info';
+            inspectBox.innerHTML = `📄 File selected: <strong>${escHtml(file.name)}</strong> ${hasSigField ? '• Signature metadata present' : ''}.`;
+          }
+        }
+      } catch (_) {
+        inspectBox.className = 'alert show info';
+        inspectBox.textContent = 'File selected: ' + file.name;
+      }
+    }
+
+    document.getElementById('svPdfPassword')?.addEventListener('input', () => {
+      if (document.getElementById('svPdfFile')?.files?.[0]) inspectSigPdf();
+    });
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      loadLiveTickerAndNotice(false);
+      if (window.acAttachPaymentBlock) {
+        await window.acAttachPaymentBlock('svPayHost', { prefix: 'svPay', amount: 0, note: 'Electronic Signature Validation' });
+      }
+      const u = await requireAuth('../../auth/login.html');
+      if (!u) return;
+      currentUser = u;
+      document.getElementById('svName').value = u.user_metadata?.name || '';
+      document.getElementById('svPhone').value = u.user_metadata?.mobile_number || '';
+
+      const all = await getMergedServices();
+      const svc = all.find(s => s.service_key === 'electronic-signature-validation') || all.find(s => s.service_key === 'pdf-signature-validate');
+      if (svc) {
+        srvCharge = Number(svc.price) || 0;
+        window._acCurrentSrvPrice = srvCharge;
+        if (window.acUpdatePaymentQrAmount) window.acUpdatePaymentQrAmount('svPay', srvCharge, svc.name);
+      }
+    });
+
+    document.getElementById('sigValForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const file = document.getElementById('svPdfFile').files?.[0];
+      if (!file) return alert('Please upload a PDF file.');
+
+      const name = document.getElementById('svName').value.trim();
+      const phone = document.getElementById('svPhone').value.trim();
+      const docType = document.getElementById('svDocType').value;
+      const pdfPwd = document.getElementById('svPdfPassword').value.trim();
+      const notes = document.getElementById('svNotes').value.trim();
+      const msg = document.getElementById('svMsg');
+      const btn = document.getElementById('svSubmitBtn');
+
+      // Check if PDF is encrypted and requires password
+      try {
+        const buf = await file.arrayBuffer();
+        await PDFLib.PDFDocument.load(buf, pdfPwd ? { password: pdfPwd } : undefined);
+      } catch (err) {
+        const em = String(err?.message || err || '').toLowerCase();
+        if (em.includes('encrypt') || em.includes('password')) {
+          msg.className = 'alert show error';
+          msg.textContent = '🔒 এই PDF-টি Password Protected! অনুগ্রহ করে সঠিক PDF Password দিন।';
+          document.getElementById('svPdfPassword').focus();
+          return;
+        }
+      }
+
+      btn.disabled = true;
+      msg.className = 'alert show info';
+      msg.textContent = 'Uploading PDF & submitting signature validation request...';
+
+      try {
+        const orderId = 'AC-' + Math.floor(100000 + Math.random() * 900000);
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const filePath = `${currentUser.id}/${orderId}-${safeName}`;
+        const { error: upErr } = await supabaseClient.storage.from('pdf-orders').upload(filePath, file, { contentType: 'application/pdf', upsert: false });
+        if (upErr) throw upErr;
+
+        const payInfo = window.acExtractPaymentData
+          ? await window.acExtractPaymentData('svPay', currentUser.id)
+          : { paymentMethod: 'Pay Later', proofPath: '', orderStatus: 'Application Submitted', summaryText: '' };
+
+        const reqParts = [
+          `Doc Type: ${docType}`,
+          `File: ${file.name}`,
+          pdfPwd ? `PDF Password: ${pdfPwd}` : 'PDF Password: None',
+          notes ? `Notes: ${notes}` : '',
+          payInfo.summaryText || ''
+        ].filter(Boolean);
+
+        const proofTag = payInfo.proofPath ? ` [PayProof: ${payInfo.proofPath}]` : '';
+        const { error: dbErr } = await supabaseClient.from('orders').insert({
+          user_id: currentUser.id,
+          order_id: orderId,
+          service: 'Electronic Signature Validation',
+          amount: srvCharge,
+          payment_method: payInfo.paymentMethod,
+          customer_name: name,
+          phone,
+          requirement: reqParts.join(' | ') + proofTag,
+          status: payInfo.orderStatus || 'Application Submitted',
+          created_at: new Date().toISOString(),
+          file_path: filePath
+        });
+        if (dbErr) throw dbErr;
+
+        msg.className = 'alert show success';
+        msg.innerHTML = `<strong>Submitted!</strong> Order ID: <b>${orderId}</b>. <a href="../../pages/orders.html" style="text-decoration:underline;font-weight:700">Track in My Orders →</a>`;
+        e.target.reset();
+      } catch (err) {
+        msg.className = 'alert show error';
+        msg.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+  <script>document.addEventListener("change",e=>{if(e.target&&e.target.id&&e.target.id.endsWith("_method")&&e.target.value==="Online UPI"){window._acUserSelectedOnline=true;}});</script>
+</body>
+</html>

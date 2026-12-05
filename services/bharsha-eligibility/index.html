@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Eligibility Cheak ( BHARSHA Prokolpo ) | Anowar Creation</title>
+  <link rel="icon" type="image/webp" href="../../assets/anowar-logo.webp">
+  <link rel="stylesheet" href="../../css/modern-ui.css">
+  <style>
+    .bharsha-grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 18px; align-items: start; }
+    .cond-card {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+      padding: 15px 16px; border-radius: 14px;
+      background: rgba(7, 15, 34, 0.9); border: 1.5px solid rgba(245, 158, 11, 0.35);
+      cursor: pointer; transition: all 0.16s ease; margin-bottom: 10px;
+    }
+    .cond-card.checked { border-color: #10b981; background: rgba(16, 185, 129, 0.08); }
+    .cond-ico {
+      width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+      display: grid; place-items: center; font-size: 1.1rem;
+      background: rgba(245, 158, 11, 0.18); color: #fcd34d;
+    }
+    .cond-check {
+      width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+      display: grid; place-items: center; font-size: 0.85rem; font-weight: 900;
+      background: rgba(148, 163, 184, 0.18); color: #94a3b8;
+    }
+    .cond-card.checked .cond-check { background: #10b981; color: #fff; }
+    .sub-pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .sub-pill {
+      padding: 6px 10px; border-radius: 8px; font-size: 0.76rem;
+      background: rgba(254, 243, 199, 0.08); border: 1px solid rgba(245, 158, 11, 0.25); color: #fde68a;
+    }
+    .bharsha-calc-panel {
+      border-radius: 18px; padding: 20px;
+      background: linear-gradient(155deg, rgba(120, 53, 15, 0.92), rgba(69, 26, 3, 0.96));
+      border: 1.5px solid rgba(251, 191, 36, 0.45);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      position: sticky; top: 84px;
+    }
+    .bharsha-result-box {
+      margin-top: 14px; padding: 14px; border-radius: 12px;
+      background: rgba(20, 83, 45, 0.45); border: 1px solid rgba(74, 222, 128, 0.45);
+      color: #dcfce7; font-size: 0.86rem;
+    }
+    .bharsha-popup-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 1500;
+      background: rgba(2, 6, 23, 0.8); backdrop-filter: blur(8px);
+      align-items: center; justify-content: center; padding: 16px;
+    }
+    .bharsha-popup-backdrop.show { display: flex; }
+    .bharsha-popup-card {
+      width: min(460px, 100%); border-radius: 20px; padding: 24px;
+      background: #091122; border: 1.5px solid rgba(0, 229, 255, 0.45);
+      color: #fff; text-align: center; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      position: relative;
+    }
+    @media (max-width: 920px) {
+      .bharsha-grid { grid-template-columns: 1fr; }
+      .bharsha-calc-panel { position: static; }
+    }
+  </style>
+</head>
+<body>
+  <div id="liveTicker" class="ac-ticker" hidden>
+    <span class="ac-ticker-badge">📢 LIVE UPDATE</span>
+    <div class="ac-ticker-viewport"><div id="liveTickerTrack" class="ac-ticker-track"></div></div>
+  </div>
+
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="brand" href="../../pages/dashboard.html">
+        <img src="../../assets/anowar-logo.webp" alt="Logo">
+        <div>
+          <div class="brand-title">ANOWAR <span>CREATION</span></div>
+          <span class="brand-sub">🏛️ GOVERNMENT SCHEMES</span>
+        </div>
+      </a>
+      <div class="nav-actions">
+        <a class="btn btn-ghost btn-sm" href="../request/index.html?key=govt-schemes">📝 Apply Govt Scheme</a>
+        <a class="btn btn-primary btn-sm" href="../../pages/dashboard.html">← Back to Dashboard</a>
+      </div>
+      <a class="btn btn-ghost btn-sm page-header-back" href="../../pages/dashboard.html">← Back to Dashboard</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <span class="pill">🏛️ GOVERNMENT SCHEMES</span>
+        <h1>Eligibility Cheak ( BHARSHA Prokolpo )</h1>
+        <p>Enter your Name, Date of Birth &amp; Qualification, tap applicable conditions, and check eligibility as on 1 January 2027.</p>
+      </div>
+    </div>
+
+    <div class="bharsha-grid">
+      <div>
+        <div class="card" style="margin-bottom:14px;padding:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+            <div>
+              <h2 style="font-size:1.15rem;">Check yourself against each condition</h2>
+              <p style="font-size:0.82rem;color:var(--muted);">Tap a condition when it applies to you.</p>
+            </div>
+            <div style="text-align:right;">
+              <span id="bharshaCountNum" style="font-family:'Space Grotesk',sans-serif;font-size:1.6rem;font-weight:900;color:#fbbf24;">0</span>
+              <span style="font-size:0.85rem;color:var(--muted);">of 7</span>
+            </div>
+          </div>
+          <div class="bar-track" style="margin-top:10px;">
+            <div id="bharshaProgressBar" class="bar-fill" style="width:0%;background:linear-gradient(90deg,#f59e0b,#10b981);"></div>
+          </div>
+          <div id="bharshaCondSummary" style="margin-top:8px;font-size:0.8rem;color:#fcd34d;">Select all 7 conditions that apply to you.</div>
+        </div>
+
+        <div class="cond-card" data-cond="1" onclick="toggleCondCard(this)">
+          <div style="display:flex;gap:12px;align-items:flex-start;">
+            <div class="cond-ico">🏠</div>
+            <div>
+              <strong>Permanent resident</strong>
+              <div style="font-size:0.82rem;color:var(--muted);">Of the state of West Bengal.</div>
+            </div>
+          </div>
+          <div class="cond-check">✓</div>
+        </div>
+
+        <div class="cond-card" data-cond="2" onclick="toggleCondCard(this)">
+          <div style="display:flex;gap:12px;align-items:flex-start;">
+            <div class="cond-ico">🎂</div>
+            <div>
+              <strong>Age 21 to 45</strong>
+              <div style="font-size:0.82rem;color:var(--muted);">As on 1 January 2027.</div>
+            </div>
+          </div>
+          <div class="cond-check">✓</div>
+        </div>
+
+        <div class="cond-card" data-cond="3" onclick="toggleCondCard(this)">
+          <div style="display:flex;gap:12px;align-items:flex-start;">
+            <div class="cond-ico">🎓</div>
+            <div>
+              <strong>Education</strong>
+              <div style="font-size:0.82rem;color:var(--muted);">Madhyamik or equivalent for Non-Graduate; graduation completed for Graduate.</div>
+            </div>
+          </div>
+          <div class="cond-check">✓</div>
+        </div>
+
+        <div class="cond-card" data-cond="4" onclick="toggleCondCard(this)">
+          <div style="display:flex;gap:12px;align-items:flex-start;">
+            <div class="cond-ico">💼</div>
+            <div>
+              <strong>Not employed</strong>
+              <div style="font-size:0.82rem;color:var(--muted);">Not self-employed, and not employed in the government or private sector.</div>
+            </div>
+          </div>
+          <div class="cond-check">✓</div>
+        </div>
+
+        <div class="cond-card" data-cond="5" onclick="toggleCondCard(this)">
+          <div style="display:flex;gap:12px;align-items:flex-start;">
+            <div class="cond-ico">👨‍👩‍👧‍👦</div>
+            <div>
+              <strong>Family limit</strong>
+              <div style="font-size:0.82rem;color:var(--muted);">Not more than two applicants from the same family.</div>
+            </div>
+          </div>
+          <div class="cond-check">✓</div>
+        </div>
+
+        <div class="cond-card" data-cond="6" onclick="toggleCondCard(this)">
+          <div style="display:flex;gap:12px;align-items:flex-start;">
+            <div class="cond-ico">🚫</div>
+            <div>
+              <strong>No other social security scheme (as per Govt. notification)</strong>
+              <div style="font-size:0.82rem;color:var(--muted);">Not under Annapurna Yojana or any other State social security scheme. Divyangjan pension, like Manabik, is allowed.</div>
+            </div>
+          </div>
+          <div class="cond-check">✓</div>
+        </div>
+
+        <div class="cond-card" data-cond="7" onclick="toggleCondCard(this)">
+          <div style="display:flex;gap:12px;align-items:flex-start;">
+            <div class="cond-ico">🗳️</div>
+            <div>
+              <strong>Electoral roll</strong>
+              <div style="font-size:0.82rem;color:var(--muted);">Any one of these applies to you:</div>
+              <div class="sub-pill-row" onclick="event.stopPropagation()">
+                <span class="sub-pill">Name in the final electoral roll published after SIR 2026</span>
+                <span class="sub-pill">or</span>
+                <span class="sub-pill">Case pending before the SIR Appellate Tribunal</span>
+                <span class="sub-pill">or</span>
+                <span class="sub-pill">Application under CAA pending</span>
+              </div>
+            </div>
+          </div>
+          <div class="cond-check">✓</div>
+        </div>
+      </div>
+
+      <aside class="bharsha-calc-panel">
+        <div class="cond-ico" style="margin-bottom:10px;">🧮</div>
+        <h2 style="font-size:1.35rem;color:#fff;">Quick age and amount check</h2>
+        <p style="font-size:0.83rem;color:#fde68a;margin-bottom:14px;">Enter your name, date of birth and qualification to check eligibility as on 1 January 2027.</p>
+
+        <div class="field">
+          <label style="color:#fef3c7;">Applicant Name *</label>
+          <input id="bharshaName" type="text" placeholder="Enter your full name" required>
+        </div>
+
+        <div class="field">
+          <label style="color:#fef3c7;">Date of birth *</label>
+          <input id="bharshaDob" type="date" value="2005-12-25" required>
+        </div>
+
+        <div class="field">
+          <label style="color:#fef3c7;">Highest qualification</label>
+          <select id="bharshaQual">
+            <option value="Madhyamik or equivalent">Madhyamik or equivalent</option>
+            <option value="Higher Secondary (10+2)">Higher Secondary (10+2)</option>
+            <option value="Graduate">Graduate</option>
+            <option value="Post Graduate & above">Post Graduate &amp; above</option>
+          </select>
+        </div>
+
+        <button type="button" class="btn btn-primary" style="width:100%;background:#f59e0b;color:#111827;font-weight:900;" onclick="runBharshaCheck(true)">🔍 Check</button>
+
+        <div id="bharshaResultBox" class="bharsha-result-box"></div>
+
+        <a class="btn btn-ghost btn-sm" style="width:100%;margin-top:12px;" href="../request/index.html?key=govt-schemes">Proceed to Government Schemes Form →</a>
+
+        <p style="font-size:0.74rem;color:#fde68a;opacity:0.85;margin-top:10px;">This is only a quick guide. Final eligibility is decided after application verification by the Department.</p>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Result Pop-Up Modal -->
+  <div id="bharshaPopupModal" class="bharsha-popup-backdrop" onclick="if(event.target===this)closeBharshaPopup()">
+    <div class="bharsha-popup-card">
+      <button type="button" onclick="closeBharshaPopup()" style="position:absolute;top:12px;right:12px;background:rgba(255,255,255,0.1);color:#fff;border:0;border-radius:8px;width:32px;height:32px;cursor:pointer;">✕</button>
+      <div id="bharshaPopupBody"></div>
+      <button type="button" class="btn btn-primary" style="width:100%;margin-top:18px;" onclick="closeBharshaPopup()">OK</button>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>© <span data-year></span> Anowar Creation</span>
+      <a href="../../pages/support.html" style="color:var(--cyan)">Need help? Message Admin →</a>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../../config/supabase.js"></script>
+  <script src="../../js/portal-core.js"></script>
+  <script src="../../js/services-catalog.js"></script>
+  <script src="../../js/site-upgrades.js"></script>
+  <script>
+    function updateCondProgress() {
+      const total = document.querySelectorAll('.cond-card').length;
+      const done = document.querySelectorAll('.cond-card.checked').length;
+      document.getElementById('bharshaCountNum').textContent = String(done);
+      document.getElementById('bharshaProgressBar').style.width = `${Math.round((done / total) * 100)}%`;
+      document.getElementById('bharshaCondSummary').textContent = done === total
+        ? 'You meet all the conditions. Use the quick check to see your monthly amount.'
+        : `Selected ${done} of ${total} conditions.`;
+    }
+
+    function toggleCondCard(el) {
+      el.classList.toggle('checked');
+      updateCondProgress();
+    }
+
+    function openBharshaPopup(html) {
+      document.getElementById('bharshaPopupBody').innerHTML = html;
+      document.getElementById('bharshaPopupModal').classList.add('show');
+    }
+
+    function closeBharshaPopup() {
+      document.getElementById('bharshaPopupModal').classList.remove('show');
+    }
+
+    function runBharshaCheck(showPopup) {
+      const nameVal = (document.getElementById('bharshaName')?.value || '').trim();
+      const dobVal = document.getElementById('bharshaDob')?.value;
+      const qual = document.getElementById('bharshaQual')?.value || '';
+      const box = document.getElementById('bharshaResultBox');
+
+      if (showPopup && !nameVal) {
+        alert('Please enter your Name first.');
+        document.getElementById('bharshaName')?.focus();
+        return;
+      }
+      if (!dobVal) {
+        box.innerHTML = 'Please select your Date of birth.';
+        return;
+      }
+
+      const refDate = new Date(2027, 0, 1); // 1 January 2027
+      const dob = new Date(dobVal + 'T00:00:00');
+      let age = refDate.getFullYear() - dob.getFullYear();
+      const mDiff = refDate.getMonth() - dob.getMonth();
+      if (mDiff < 0 || (mDiff === 0 && refDate.getDate() < dob.getDate())) age -= 1;
+
+      const fitsAge = age >= 21 && age <= 45;
+      const displayName = nameVal || 'Applicant';
+
+      box.innerHTML = fitsAge
+        ? `<div style="font-weight:900;font-size:0.94rem;">Congratulation, ${escHtml(displayName)}! Age: ${age} years on 1 January 2027</div><div style="margin-top:4px;">The online Application will Start soon. We will inform you When It start. Have a nice day!</div>`
+        : `<div style="font-weight:900;font-size:0.94rem;color:#fca5a5;">Sorry, ${escHtml(displayName)}! (Age: ${age} years on 1 January 2027 — Not Eligible)</div><div style="margin-top:4px;">Eligible age is 21 to 45 years as on 1 January 2027.</div>`;
+
+      if (showPopup) {
+        if (fitsAge) {
+          openBharshaPopup(`
+            <div style="font-size:2.2rem;margin-bottom:8px;">🎉</div>
+            <h2 style="font-size:1.5rem;color:#10b981;margin-bottom:8px;">Congratulation, ${escHtml(displayName)}!</h2>
+            <p style="font-size:0.95rem;line-height:1.6;margin-bottom:8px;">
+              Your age is <strong>${age} years</strong> on 1 January 2027 (Qualification: <strong>${escHtml(qual)}</strong>).
+            </p>
+            <p style="font-size:0.95rem;line-height:1.6;color:#fde68a;font-weight:700;">
+              The online Application will Start soon.<br>
+              We will inform you When It start.<br>
+              Have a nice day!
+            </p>
+          `);
+        } else {
+          openBharshaPopup(`
+            <div style="font-size:2.2rem;margin-bottom:8px;">😔</div>
+            <h2 style="font-size:1.5rem;color:#fca5a5;margin-bottom:8px;">Sorry, ${escHtml(displayName)}!</h2>
+            <p style="font-size:0.95rem;line-height:1.6;">
+              You are <strong>Not Eligible</strong> for BHARSHA Prokolpo (Calculated age on 1 January 2027: <strong>${age} years</strong>; required age is <strong>21 to 45</strong>).
+            </p>
+          `);
+        }
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadLiveTickerAndNotice(false);
+      runBharshaCheck(false);
+    });
+  </script>
+</body>
+</html>
