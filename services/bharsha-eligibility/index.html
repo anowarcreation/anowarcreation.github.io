@@ -430,10 +430,10 @@
     document.addEventListener('DOMContentLoaded', async () => {
       loadLiveTickerAndNotice(false);
       // Check if Admin set login requirement OFF for this service (`ac_login_req_map`)
-      let loginReq = true;
+      let loginReq = false;
       try {
         const map = JSON.parse(localStorage.getItem('ac_login_req_map') || '{}');
-        if (map['bharsha-eligibility'] === false) loginReq = false;
+        if (map['bharsha-eligibility'] === true) loginReq = true;
       } catch (_) {}
       if (loginReq && typeof requireAuth === 'function') {
         await requireAuth('../../auth/login.html');
