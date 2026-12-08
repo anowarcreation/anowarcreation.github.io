@@ -1,4 +1,7 @@
 (function () {
+  if (window.__AC_RZP_V44_LOADED__) return;
+  window.__AC_RZP_V44_LOADED__ = true;
+
   const RAZORPAY_ENABLED_KEY = 'ac_razorpay_enabled';
   const METHOD_STATES_KEY = 'ac_payment_methods_state';
 
@@ -72,11 +75,12 @@
     }[c]));
   }
 
-  // 1) Completely remove "Via UPI App" elements from UI
+  // 1) Completely remove/hide "Via UPI App" elements
   function removeViaUpiAppCompletely() {
     if (!document.body) return;
     const candidates = Array.from(document.querySelectorAll('button, a, label, div, span, li, input[type="radio"]'));
     for (const el of candidates) {
+      if (el.closest('#acRazorpayOptionCard') || el.closest('#acPaymentControlPanel')) continue;
       const txt = (el.textContent || '').trim().toLowerCase();
       const val = (el.value || '').trim().toLowerCase();
       const idOrName = ((el.id || '') + ' ' + (el.name || '') + ' ' + (el.className || '')).toLowerCase();
@@ -96,8 +100,8 @@
     }
   }
 
-  // 2) Enforce OFF state: if a payment method (such as "Via QR" or other non-Razorpay options) is OFF,
-  //    show "Unavailable" on that option and hide its QR / other payment inputs/boxes completely.
+  // 2) Enforce OFF state: if a payment method (like "Via QR" or other options) is OFF,
+  //    show "Unavailable" and hide its QR / other payment inputs/boxes completely.
   function applyOffPaymentMethodRules() {
     if (!document.body) return;
     const st = loadMethodStates();
@@ -190,7 +194,7 @@
     document.head.appendChild(s);
   }
 
-  // Strictly block form/order submission unless Razorpay payment is verified PAID
+  // Strictly block submission unless Razorpay payment is verified PAID
   function preventPrematureSubmission(hostEl) {
     if (window.acRazorpayPaymentVerified === true) return false;
     const form = hostEl ? hostEl.closest('form') : document.querySelector('form');
@@ -350,28 +354,44 @@
     }, 3500);
   };
 
+  function isCheckoutOrPaymentPage() {
+    const p = (window.location.pathname || '').toLowerCase();
+    const txt = (document.body ? document.body.innerText : '').toLowerCase();
+    return (
+      p.includes('checkout') ||
+      p.includes('order') ||
+      p.includes('service') ||
+      p.includes('pay') ||
+      p.includes('rate') ||
+      p.includes('request') ||
+      txt.includes('payment') ||
+      txt.includes('upi') ||
+      txt.includes('qr')
+    );
+  }
+
   function mountRazorpayOptionInPaymentAreas() {
-    if (!document.body) return;
+    if (!document.body || isAdminContext()) return;
     if (document.getElementById('acRazorpayOptionCard')) {
       applyPaymentRules();
       return;
     }
+    if (!isCheckoutOrPaymentPage()) return;
 
     const host =
-      document.querySelector('.payment-methods, .payment-options, .checkout-payments, .payment-box, .checkout-card, main form, main') ||
-      null;
-    if (!host) return;
+      document.querySelector('.payment-methods, .payment-options, .checkout-payments, .payment-box, .checkout-card, form, main') ||
+      document.body;
 
     const card = document.createElement('div');
     card.id = 'acRazorpayOptionCard';
     card.setAttribute('data-ac-razorpay-option', '1');
     card.className = 'payment-option ac-rzp-controlled';
     card.style.cssText =
-      'margin:12px 0;padding:14px;border-radius:14px;background:rgba(15,23,42,0.9);border:1px solid rgba(56,189,248,0.4);';
+      'margin:14px 0;padding:14px;border-radius:14px;background:rgba(15,23,42,0.94);border:1.5px solid rgba(56,189,248,0.5);';
     card.innerHTML = `
       <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;flex-wrap:wrap;">
-        <span style="display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:0.9rem;color:#e2e8f0;">
-          <input type="radio" name="ac_payment_gateway_choice" value="razorpay_qr" id="acRazorpayRadio" style="width:17px;height:17px;cursor:pointer;">
+        <span style="display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:0.92rem;color:#e2e8f0;">
+          <input type="radio" name="ac_payment_gateway_choice" value="razorpay_qr" id="acRazorpayRadio" style="width:18px;height:18px;cursor:pointer;">
           <span>Razorpay (QR / UPI App / Card / Netbanking)</span>
         </span>
         <span style="font-size:0.75rem;color:#6ee7b7;font-weight:700;">Auto-Verify & Auto-Submit</span>
