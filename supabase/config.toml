@@ -9,3 +9,9 @@ verify_jwt = true
 
 [functions.send-portal-mail]
 verify_jwt = true
+
+[functions.cashfree-upi-qr]
+verify_jwt = false
+
+[functions.razorpay-upi-qr]
+verify_jwt = false

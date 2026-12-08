@@ -1,0 +1,17 @@
+ANOWAR CREATION — RAZORPAY DYNAMIC UPI QR + UPI APP AUTO-VERIFY SETUP
+=========================================================================
+
+১) Razorpay Dashboard থেকে API Keys নেওয়া
+- Razorpay Dashboard-এ লগইন করে Settings → API Keys থেকে `Key ID` এবং `Key Secret` কপি করুন।
+- QR Code feature সক্রিয় না থাকলে Dashboard থেকে QR Codes অপশনটি অন/সক্রিয় করে নিন।
+
+২) Supabase Edge Function Secrets সেট করুন
+Supabase Dashboard → Project Settings → Edge Functions → Secrets-এ নিচের Secret গুলো যোগ করুন:
+- `RAZORPAY_KEY_ID` = আপনার Razorpay Key ID
+- `RAZORPAY_KEY_SECRET` = আপনার Razorpay Key Secret
+
+৩) Edge Function Deploy করুন
+Supabase Dashboard → Edge Functions-এ গিয়ে `razorpay-upi-qr` নামে একটি নতুন function তৈরি করে `supabase/functions/razorpay-upi-qr/index.ts`-এর কোড পেস্ট করে Deploy করুন।
+
+৪) GitHub ফাইল আপডেট করুন
+এই ZIP আনজিপ করে ভেতরের ফাইলগুলো `anowarcreation.github.io` রিপোজিটরিতে আপলোড ও Commit করুন।
