@@ -1,9 +1,32 @@
 (function () {
-  const STORAGE_KEY = 'ac_razorpay_auto_qr_enabled';
+  const RAZORPAY_ENABLED_KEY = 'ac_razorpay_enabled';
+  const METHOD_STATES_KEY = 'ac_payment_methods_state';
 
-  window.isRazorpayAutoQrEnabled = function () {
+  function loadMethodStates() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(METHOD_STATES_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveMethodStates(st) {
+    try {
+      localStorage.setItem(METHOD_STATES_KEY, JSON.stringify(st));
+    } catch (_) {}
+    if (window.supabaseClient?.from) {
+      window.supabaseClient
+        .from('site_settings')
+        .upsert({ setting_key: 'payment_methods_state', setting_value: JSON.stringify(st) }, { onConflict: 'setting_key' })
+        .then(() => {})
+        .catch(() => {});
+    }
+  }
+
+  window.isRazorpayEnabled = function () {
+    try {
+      const raw = localStorage.getItem(RAZORPAY_ENABLED_KEY);
       if (raw === null) return true;
       return raw === 'true';
     } catch (_) {
@@ -11,26 +34,122 @@
     }
   };
 
-  window.setRazorpayAutoQrEnabled = function (enabled) {
+  window.setRazorpayEnabled = function (enabled) {
     const val = Boolean(enabled);
     try {
-      localStorage.setItem(STORAGE_KEY, String(val));
+      localStorage.setItem(RAZORPAY_ENABLED_KEY, String(val));
     } catch (_) {}
     if (window.supabaseClient?.from) {
       window.supabaseClient
         .from('site_settings')
-        .upsert({ setting_key: 'razorpay_auto_qr_enabled', setting_value: String(val) }, { onConflict: 'setting_key' })
+        .upsert({ setting_key: 'razorpay_enabled', setting_value: String(val) }, { onConflict: 'setting_key' })
         .then(() => {})
         .catch(() => {});
     }
-    renderAdminSwitchState();
-    applyRazorpayVisibility();
+    renderAdminControls();
+    applyPaymentRules();
+  };
+
+  window.setPaymentMethodEnabled = function (methodKey, enabled) {
+    const st = loadMethodStates();
+    st[methodKey] = Boolean(enabled);
+    saveMethodStates(st);
+    renderAdminControls();
+    applyPaymentRules();
+  };
+
+  window.isPaymentMethodEnabled = function (methodKey) {
+    const st = loadMethodStates();
+    if (Object.prototype.hasOwnProperty.call(st, methodKey)) {
+      return Boolean(st[methodKey]);
+    }
+    return true;
   };
 
   function esc(s) {
     return String(s ?? '').replace(/[&<>"']/g, (c) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     }[c]));
+  }
+
+  // 1) Completely remove "Via UPI App" elements from UI
+  function removeViaUpiAppCompletely() {
+    if (!document.body) return;
+    const candidates = Array.from(document.querySelectorAll('button, a, label, div, span, li, input[type="radio"]'));
+    for (const el of candidates) {
+      const txt = (el.textContent || '').trim().toLowerCase();
+      const val = (el.value || '').trim().toLowerCase();
+      const idOrName = ((el.id || '') + ' ' + (el.name || '') + ' ' + (el.className || '')).toLowerCase();
+      const isViaUpi =
+        txt === 'via upi app' ||
+        txt.includes('via upi app') ||
+        val.includes('via_upi') ||
+        val.includes('via upi') ||
+        idOrName.includes('via-upi') ||
+        idOrName.includes('via_upi');
+
+      if (isViaUpi) {
+        const container = el.closest('.payment-option, .payment-method-item, .pay-option, li, label') || el;
+        container.style.display = 'none';
+        container.setAttribute('aria-hidden', 'true');
+      }
+    }
+  }
+
+  // 2) Enforce OFF state: if a payment method (such as "Via QR" or other non-Razorpay options) is OFF,
+  //    show "Unavailable" on that option and hide its QR / other payment inputs/boxes completely.
+  function applyOffPaymentMethodRules() {
+    if (!document.body) return;
+    const st = loadMethodStates();
+    const knownKeys = Object.keys(st);
+
+    const blocks = Array.from(document.querySelectorAll('.payment-option, .payment-method-item, .pay-option, [data-payment-method]'));
+    for (const blk of blocks) {
+      if (blk.dataset.acRazorpayOption === '1') continue;
+      const rawLabel = (blk.getAttribute('data-payment-method') || blk.textContent || '').trim().toLowerCase();
+      let matchedKey = '';
+      for (const k of knownKeys) {
+        if (rawLabel.includes(k.toLowerCase())) {
+          matchedKey = k;
+          break;
+        }
+      }
+      if (!matchedKey && (rawLabel.includes('via qr') || rawLabel.includes('scan qr') || rawLabel === 'qr')) {
+        matchedKey = 'via_qr';
+      }
+      if (!matchedKey && (rawLabel.includes('other') || rawLabel.includes('manual') || rawLabel.includes('bank'))) {
+        matchedKey = 'other_payment';
+      }
+
+      if (matchedKey && window.isPaymentMethodEnabled(matchedKey) === false) {
+        blk.classList.add('ac-method-unavailable');
+        blk.querySelectorAll('input, button, select, textarea').forEach((inp) => {
+          inp.disabled = true;
+        });
+        blk.querySelectorAll('img, canvas, svg, .qr-box, .qr-container, .qr-code, [id*="qr"], [class*="qr"], [id*="utr"], [class*="utr"]').forEach((media) => {
+          media.style.display = 'none';
+        });
+        let badge = blk.querySelector('.ac-unavailable-badge');
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.className = 'ac-unavailable-badge';
+          badge.style.cssText =
+            'display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:rgba(239,68,68,0.18);border:1px solid rgba(248,113,113,0.45);color:#fca5a5;font-size:0.74rem;font-weight:700;';
+          badge.textContent = 'Unavailable';
+          blk.prepend(badge);
+        } else {
+          badge.style.display = 'inline-block';
+          badge.textContent = 'Unavailable';
+        }
+      } else if (matchedKey && window.isPaymentMethodEnabled(matchedKey) === true) {
+        blk.classList.remove('ac-method-unavailable');
+        blk.querySelectorAll('input, button, select, textarea').forEach((inp) => {
+          inp.disabled = false;
+        });
+        const badge = blk.querySelector('.ac-unavailable-badge');
+        if (badge) badge.style.display = 'none';
+      }
+    }
   }
 
   function detectAmount() {
@@ -71,26 +190,110 @@
     document.head.appendChild(s);
   }
 
+  // Strictly block form/order submission unless Razorpay payment is verified PAID
+  function preventPrematureSubmission(hostEl) {
+    if (window.acRazorpayPaymentVerified === true) return false;
+    const form = hostEl ? hostEl.closest('form') : document.querySelector('form');
+    if (form && !form.dataset.acRzpGuardBound) {
+      form.dataset.acRzpGuardBound = '1';
+      form.addEventListener('submit', function (ev) {
+        if (window.acRazorpayPaymentVerified !== true) {
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+          const stEl = document.getElementById('acRzpStrictStatus');
+          if (stEl) {
+            stEl.style.color = '#fca5a5';
+            stEl.textContent = '❌ পেমেন্ট সফল না হওয়া পর্যন্ত সাবমিট হবে না। QR স্ক্যান বা Razorpay পেমেন্ট সম্পন্ন করুন।';
+          }
+          return false;
+        }
+      }, true);
+    }
+    return true;
+  }
+
+  function triggerAutoSubmitWhenPaid(hostEl, paymentId) {
+    window.acRazorpayPaymentVerified = true;
+    window.acRazorpayPaymentId = paymentId || '';
+
+    const stEl = document.getElementById('acRzpStrictStatus');
+    if (stEl) {
+      stEl.style.color = '#6ee7b7';
+      stEl.textContent = '✅ পেমেন্ট সফলভাবে ভেরিফাই হয়েছে! অটো সাবমিট হচ্ছে...';
+    }
+
+    const form = (hostEl ? hostEl.closest('form') : null) || document.querySelector('form');
+    if (form) {
+      setTimeout(() => {
+        if (typeof form.requestSubmit === 'function') {
+          form.requestSubmit();
+        } else {
+          form.submit();
+        }
+      }, 600);
+      return;
+    }
+
+    const submitBtn = document.querySelector('button[type="submit"], input[type="submit"], #submitOrderBtn, #confirmOrderBtn');
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      setTimeout(() => submitBtn.click(), 600);
+    }
+  }
+
   let pollTimer = null;
   let activeSession = null;
 
-  window.acLaunchRazorpayViaUpiApp = async function (hostBox) {
-    if (!window.isRazorpayAutoQrEnabled()) return;
+  window.acOpenRazorpayPaymentPage = function () {
+    if (!activeSession || !activeSession.key_id) return;
+    ensureRazorpaySdk(() => {
+      if (!window.Razorpay) return;
+      const qrBox = document.getElementById('acRazorpayQrDisplay');
+      const rzp = new window.Razorpay({
+        key: activeSession.key_id,
+        amount: activeSession.amount_paise,
+        currency: 'INR',
+        name: 'Anowar Creation',
+        description: activeSession.order_id,
+        order_id: activeSession.razorpay_order_id,
+        method: {
+          upi: true,
+          card: true,
+          netbanking: true,
+          wallet: false,
+        },
+        handler: function (resp) {
+          if (pollTimer) clearInterval(pollTimer);
+          triggerAutoSubmitWhenPaid(qrBox, resp?.razorpay_payment_id || '');
+        },
+      });
+      rzp.open();
+    });
+  };
+
+  window.acStartRazorpayPaymentFlow = async function () {
+    if (!window.isRazorpayEnabled()) return;
+    window.acRazorpayPaymentVerified = false;
     ensureRazorpaySdk(() => {});
+
+    const qrBox = document.getElementById('acRazorpayQrDisplay');
+    const stEl = document.getElementById('acRzpStrictStatus');
+    if (!qrBox) return;
 
     const amountRupees = detectAmount();
     const orderId = 'RZP-' + Date.now() + '-' + Math.floor(100 + Math.random() * 899);
 
-    const targetBox = hostBox || document.getElementById('acRazorpayLiveBox');
-    if (targetBox) {
-      targetBox.style.display = 'block';
-      targetBox.innerHTML = '<div style="padding:10px 12px;border-radius:10px;background:rgba(14,165,233,0.14);border:1px solid rgba(56,189,248,0.35);font-size:0.82rem;color:#e0f2fe;">⏳ Razorpay Dynamic UPI QR & UPI App তৈরি হচ্ছে...</div>';
+    qrBox.style.display = 'block';
+    qrBox.innerHTML = '<div style="padding:10px;border-radius:10px;background:rgba(14,165,233,0.14);color:#e0f2fe;font-size:0.82rem;">⏳ Razorpay QR ও পেমেন্ট অপশন তৈরি হচ্ছে...</div>';
+    if (stEl) {
+      stEl.style.color = '#fde68a';
+      stEl.textContent = '⏳ পেমেন্ট সফল হলেই অটো সাবমিট হবে; পেমেন্ট না হলে সাবমিট হবে না।';
     }
 
+    preventPrematureSubmission(qrBox);
+
     if (!window.supabaseClient?.functions) {
-      if (targetBox) {
-        targetBox.innerHTML = '<div style="padding:10px;border-radius:10px;background:rgba(239,68,68,0.14);color:#fca5a5;font-size:0.82rem;">Supabase Functions যুক্ত নেই।</div>';
-      }
+      qrBox.innerHTML = '<div style="padding:10px;border-radius:10px;background:rgba(239,68,68,0.14);color:#fca5a5;font-size:0.82rem;">Supabase Functions যুক্ত নেই।</div>';
       return;
     }
 
@@ -100,41 +303,38 @@
         order_id: orderId,
         amount: amountRupees,
         customer_name: 'Customer',
-        customer_phone: '9999999999',
-        customer_email: 'customer@anowarcreation.in',
-        note: 'Anowar Creation Via UPI App'
+        note: 'Anowar Creation Razorpay'
       }
     });
 
     if (error || !data?.success) {
-      const msg = data?.message || error?.message || 'Razorpay API রেসপন্স পাওয়া যায়নি।';
-      if (targetBox) {
-        targetBox.innerHTML = `<div style="padding:10px 12px;border-radius:10px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.4);color:#fde68a;font-size:0.82rem;">${esc(msg)}</div>`;
-      }
+      const msg = data?.message || error?.message || 'Razorpay পেমেন্ট শুরু করা যায়নি।';
+      qrBox.innerHTML = `<div style="padding:10px;border-radius:10px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.4);color:#fde68a;font-size:0.82rem;">${esc(msg)}</div>`;
       return;
     }
 
     activeSession = data;
 
-    if (targetBox) {
-      const qrImg = data.qr_image_url
-        ? `<img src="${esc(data.qr_image_url)}" alt="Razorpay Dynamic QR" style="width:176px;height:176px;border-radius:12px;background:#fff;padding:6px;margin:0 auto 10px;display:block;">`
-        : '';
-      targetBox.innerHTML = `
-        <div style="padding:14px;border-radius:14px;background:rgba(7,15,34,0.95);border:1.5px solid rgba(56,189,248,0.45);text-align:center;">
-          <div style="font-size:0.82rem;font-weight:800;color:#67e8f9;margin-bottom:8px;">⚡ Razorpay Auto UPI (₹${esc(data.amount_rupees)})</div>
-          ${qrImg}
-          <button type="button" onclick="window.acOpenRazorpayPopupNow()" style="padding:8px 14px;border-radius:10px;border:0;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-weight:700;font-size:0.82rem;cursor:pointer;margin-bottom:8px;">📱 Open UPI App / Razorpay</button>
-          <div id="acRzpVerifyLabel" style="font-size:0.8rem;color:#fde68a;font-weight:700;">🔄 পেমেন্টের অপেক্ষায় (অটো-ভেরিফিকেশন চালু আছে)...</div>
-          <div style="font-size:0.72rem;color:#94a3b8;margin-top:4px;">Order: ${esc(orderId)}</div>
-        </div>
-      `;
-    }
+    const qrImgHtml = data.qr_image_url
+      ? `<img src="${esc(data.qr_image_url)}" alt="Razorpay QR" style="width:186px;height:186px;border-radius:12px;background:#fff;padding:6px;margin:0 auto 10px;display:block;">`
+      : '';
 
-    window.acOpenRazorpayPopupNow();
+    qrBox.innerHTML = `
+      <div style="padding:14px;border-radius:14px;background:rgba(7,15,34,0.95);border:1.5px solid rgba(56,189,248,0.45);text-align:center;">
+        <div style="font-size:0.84rem;font-weight:800;color:#67e8f9;margin-bottom:8px;">Razorpay Payment (₹${esc(data.amount_rupees)})</div>
+        ${qrImgHtml}
+        <button type="button" onclick="window.acOpenRazorpayPaymentPage()" style="padding:9px 14px;border-radius:10px;border:0;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-weight:700;font-size:0.82rem;cursor:pointer;margin-bottom:8px;">Pay with Razorpay (UPI App / Card / Netbanking)</button>
+        <div style="font-size:0.74rem;color:#94a3b8;">একটি ফোন থাকলে উপরের বাটন থেকে UPI App, Debit/Credit Card বা Netbanking দিয়ে পেমেন্ট করুন</div>
+        <div style="font-size:0.72rem;color:#64748b;margin-top:4px;">Order: ${esc(orderId)}</div>
+      </div>
+    `;
 
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(async () => {
+      if (window.acRazorpayPaymentVerified === true) {
+        clearInterval(pollTimer);
+        return;
+      }
       const { data: st } = await supabaseClient.functions.invoke('razorpay-upi-qr', {
         body: {
           action: 'verify_status',
@@ -143,129 +343,179 @@
           qr_id: activeSession.qr_id
         }
       });
-      if (st?.paid) {
+      if (st?.paid === true) {
         clearInterval(pollTimer);
-        const lbl = document.getElementById('acRzpVerifyLabel');
-        if (lbl) {
-          lbl.style.color = '#6ee7b7';
-          lbl.textContent = '✅ পেমেন্ট সফলভাবে অটো-ভেরিফাই হয়েছে!';
-        }
+        triggerAutoSubmitWhenPaid(qrBox, st.payment_id || '');
       }
-    }, 4000);
+    }, 3500);
   };
 
-  window.acOpenRazorpayPopupNow = function () {
-    if (!activeSession) return;
-    ensureRazorpaySdk(() => {
-      if (!window.Razorpay) return;
-      const rzp = new window.Razorpay({
-        key: activeSession.key_id,
-        amount: activeSession.amount_paise,
-        currency: 'INR',
-        name: 'Anowar Creation',
-        description: activeSession.order_id,
-        order_id: activeSession.razorpay_order_id,
-        method: { upi: true, card: false, netbanking: false, wallet: false },
-        handler: function (resp) {
-          const lbl = document.getElementById('acRzpVerifyLabel');
-          if (lbl) {
-            lbl.style.color = '#6ee7b7';
-            lbl.textContent = '✅ পেমেন্ট সফল! ID: ' + (resp?.razorpay_payment_id || '');
-          }
-        }
-      });
-      rzp.open();
-    });
-  };
-
-  function attachToViaUpiElements() {
+  function mountRazorpayOptionInPaymentAreas() {
     if (!document.body) return;
-    const allEls = Array.from(document.querySelectorAll('button, a, label, div, span'));
-    for (const el of allEls) {
-      if (el.dataset.acRzpBound === '1') continue;
-      const txt = (el.textContent || '').trim().toLowerCase();
-      if (txt === 'via upi app' || txt.includes('via upi app')) {
-        el.dataset.acRzpBound = '1';
-        el.addEventListener('click', function () {
-          if (!window.isRazorpayAutoQrEnabled()) return;
-          const parentBox =
-            el.closest('.payment-card, .payment-option, .modal, form, section, div') ||
-            document.body;
-          let liveBox = parentBox.querySelector('.ac-via-upi-rzp-box');
-          if (!liveBox) {
-            liveBox = document.createElement('div');
-            liveBox.className = 'ac-via-upi-rzp-box ac-rzp-controlled';
-            liveBox.style.marginTop = '10px';
-            parentBox.appendChild(liveBox);
-          }
-          window.acLaunchRazorpayViaUpiApp(liveBox);
-        });
-      }
-    }
-  }
-
-  function renderAdminSwitchState() {
-    const chk = document.getElementById('acRazorpayToggleInput');
-    const badge = document.getElementById('acRazorpayToggleStatus');
-    const active = window.isRazorpayAutoQrEnabled();
-    if (chk) chk.checked = active;
-    if (badge) {
-      badge.textContent = active ? 'ON (সক্রিয়)' : 'OFF (বন্ধ)';
-      badge.style.color = active ? '#6ee7b7' : '#fca5a5';
-    }
-  }
-
-  function applyRazorpayVisibility() {
-    const active = window.isRazorpayAutoQrEnabled();
-    document.querySelectorAll('.ac-rzp-controlled').forEach((node) => {
-      node.style.display = active ? '' : 'none';
-    });
-  }
-
-  function mountAdminToggleCard() {
-    if (!window.location.pathname.includes('/pages/admin')) return;
-    if (document.getElementById('acRazorpayAdminCard')) {
-      renderAdminSwitchState();
+    if (document.getElementById('acRazorpayOptionCard')) {
+      applyPaymentRules();
       return;
     }
+
+    const host =
+      document.querySelector('.payment-methods, .payment-options, .checkout-payments, .payment-box, .checkout-card, main form, main') ||
+      null;
+    if (!host) return;
+
+    const card = document.createElement('div');
+    card.id = 'acRazorpayOptionCard';
+    card.setAttribute('data-ac-razorpay-option', '1');
+    card.className = 'payment-option ac-rzp-controlled';
+    card.style.cssText =
+      'margin:12px 0;padding:14px;border-radius:14px;background:rgba(15,23,42,0.9);border:1px solid rgba(56,189,248,0.4);';
+    card.innerHTML = `
+      <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;flex-wrap:wrap;">
+        <span style="display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:0.9rem;color:#e2e8f0;">
+          <input type="radio" name="ac_payment_gateway_choice" value="razorpay_qr" id="acRazorpayRadio" style="width:17px;height:17px;cursor:pointer;">
+          <span>Razorpay (QR / UPI App / Card / Netbanking)</span>
+        </span>
+        <span style="font-size:0.75rem;color:#6ee7b7;font-weight:700;">Auto-Verify & Auto-Submit</span>
+      </label>
+      <div id="acRazorpayQrDisplay" style="display:none;margin-top:12px;"></div>
+      <div id="acRzpStrictStatus" style="margin-top:8px;font-size:0.78rem;color:#94a3b8;font-weight:600;"></div>
+    `;
+
+    host.appendChild(card);
+
+    const radio = document.getElementById('acRazorpayRadio');
+    if (radio) {
+      radio.addEventListener('change', function () {
+        if (this.checked) {
+          window.acStartRazorpayPaymentFlow();
+        }
+      });
+    }
+    preventPrematureSubmission(card);
+    applyPaymentRules();
+  }
+
+  function applyPaymentRules() {
+    removeViaUpiAppCompletely();
+    applyOffPaymentMethodRules();
+
+    const rzpEnabled = window.isRazorpayEnabled();
+    const rzpCard = document.getElementById('acRazorpayOptionCard');
+    if (rzpCard) {
+      rzpCard.style.display = rzpEnabled ? 'block' : 'none';
+      if (!rzpEnabled) {
+        const radio = document.getElementById('acRazorpayRadio');
+        if (radio) radio.checked = false;
+        const qrBox = document.getElementById('acRazorpayQrDisplay');
+        if (qrBox) {
+          qrBox.style.display = 'none';
+          qrBox.innerHTML = '';
+        }
+      }
+    }
+  }
+
+  function isAdminContext() {
+    const p = (window.location.pathname || '').toLowerCase();
+    const title = (document.title || '').toLowerCase();
+    return p.includes('admin') || title.includes('admin');
+  }
+
+  function renderAdminControls() {
+    const rzpChk = document.getElementById('acAdminRzpSwitch');
+    const rzpLbl = document.getElementById('acAdminRzpLabel');
+    const rzpOn = window.isRazorpayEnabled();
+    if (rzpChk) rzpChk.checked = rzpOn;
+    if (rzpLbl) {
+      rzpLbl.textContent = rzpOn ? 'ON' : 'OFF';
+      rzpLbl.style.color = rzpOn ? '#6ee7b7' : '#fca5a5';
+    }
+
+    const qrChk = document.getElementById('acAdminViaQrSwitch');
+    const qrLbl = document.getElementById('acAdminViaQrLabel');
+    const qrOn = window.isPaymentMethodEnabled('via_qr');
+    if (qrChk) qrChk.checked = qrOn;
+    if (qrLbl) {
+      qrLbl.textContent = qrOn ? 'ON' : 'OFF';
+      qrLbl.style.color = qrOn ? '#6ee7b7' : '#fca5a5';
+    }
+
+    const othChk = document.getElementById('acAdminOtherSwitch');
+    const othLbl = document.getElementById('acAdminOtherLabel');
+    const othOn = window.isPaymentMethodEnabled('other_payment');
+    if (othChk) othChk.checked = othOn;
+    if (othLbl) {
+      othLbl.textContent = othOn ? 'ON' : 'OFF';
+      othLbl.style.color = othOn ? '#6ee7b7' : '#fca5a5';
+    }
+  }
+
+  function mountAdminControls() {
+    if (!isAdminContext() || !document.body) return;
+    if (document.getElementById('acPaymentControlPanel')) {
+      renderAdminControls();
+      return;
+    }
+
     const target =
       document.querySelector('[data-payment-settings]') ||
       document.querySelector('#paymentSettings') ||
       document.querySelector('main') ||
       document.body;
 
-    const card = document.createElement('div');
-    card.id = 'acRazorpayAdminCard';
-    card.style.cssText =
-      'margin:14px 0;padding:14px 16px;border-radius:14px;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.35);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;';
-    card.innerHTML = `
-      <div>
-        <div style="font-weight:800;font-size:0.92rem;color:#e2e8f0;">⚡ Razorpay Auto UPI QR & Via UPI App</div>
-        <div style="font-size:0.78rem;color:#94a3b8;">আগের পেমেন্ট ব্যবস্থা অপরিবর্তিত রেখে Via UPI App-এর সাথে Razorpay অটো QR চালু/বন্ধ করুন</div>
+    const panel = document.createElement('div');
+    panel.id = 'acPaymentControlPanel';
+    panel.style.cssText =
+      'margin:14px 0;padding:14px 16px;border-radius:14px;background:rgba(15,23,42,0.92);border:1px solid rgba(56,189,248,0.35);display:grid;gap:10px;';
+    panel.innerHTML = `
+      <div style="font-weight:800;font-size:0.94rem;color:#e2e8f0;">Payment Methods Control (Razorpay & ON/OFF)</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <span style="font-size:0.84rem;color:#cbd5e1;">Razorpay (QR / UPI App / Card / Netbanking)</span>
+        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;font-size:0.82rem;">
+          <input id="acAdminRzpSwitch" type="checkbox">
+          <span id="acAdminRzpLabel"></span>
+        </label>
       </div>
-      <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;font-size:0.84rem;">
-        <input id="acRazorpayToggleInput" type="checkbox" style="width:18px;height:18px;cursor:pointer;">
-        <span id="acRazorpayToggleStatus"></span>
-      </label>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <span style="font-size:0.84rem;color:#cbd5e1;">Via QR (OFF করলে Unavailable দেখাবে, QR লুকানো থাকবে)</span>
+        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;font-size:0.82rem;">
+          <input id="acAdminViaQrSwitch" type="checkbox">
+          <span id="acAdminViaQrLabel"></span>
+        </label>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <span style="font-size:0.84rem;color:#cbd5e1;">Other Payment Options (OFF করলে Unavailable দেখাবে)</span>
+        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;font-size:0.82rem;">
+          <input id="acAdminOtherSwitch" type="checkbox">
+          <span id="acAdminOtherLabel"></span>
+        </label>
+      </div>
     `;
-    target.prepend(card);
-    const inp = document.getElementById('acRazorpayToggleInput');
-    if (inp) {
-      inp.addEventListener('change', (e) => window.setRazorpayAutoQrEnabled(e.target.checked));
-    }
-    renderAdminSwitchState();
+
+    target.prepend(panel);
+
+    document.getElementById('acAdminRzpSwitch')?.addEventListener('change', (e) => window.setRazorpayEnabled(e.target.checked));
+    document.getElementById('acAdminViaQrSwitch')?.addEventListener('change', (e) => window.setPaymentMethodEnabled('via_qr', e.target.checked));
+    document.getElementById('acAdminOtherSwitch')?.addEventListener('change', (e) => window.setPaymentMethodEnabled('other_payment', e.target.checked));
+
+    renderAdminControls();
   }
 
   function initAll() {
-    mountAdminToggleCard();
-    attachToViaUpiElements();
-    applyRazorpayVisibility();
+    mountAdminControls();
+    mountRazorpayOptionInPaymentAreas();
+    applyPaymentRules();
   }
 
-  document.addEventListener('DOMContentLoaded', initAll);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initAll);
+  } else {
+    initAll();
+  }
+
   const obs = new MutationObserver(() => {
-    attachToViaUpiElements();
-    applyRazorpayVisibility();
+    mountAdminControls();
+    mountRazorpayOptionInPaymentAreas();
+    applyPaymentRules();
   });
   if (document.documentElement) {
     obs.observe(document.documentElement, { childList: true, subtree: true });

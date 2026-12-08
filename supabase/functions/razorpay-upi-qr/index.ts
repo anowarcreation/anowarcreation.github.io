@@ -48,7 +48,6 @@ Deno.serve(async (req) => {
       const customerName = clean(body?.customer_name, 100) || "Customer";
       const note = clean(body?.note, 120) || "Anowar Creation Service";
 
-      // Create Razorpay Order for checkout/intent reference
       const orderResp = await fetch("https://api.razorpay.com/v1/orders", {
         method: "POST",
         headers: rzpHeaders,
@@ -71,8 +70,7 @@ Deno.serve(async (req) => {
         }, 200);
       }
 
-      // Create single-use Dynamic UPI QR locked to exact amount
-      const closeByUnix = Math.floor(Date.now() / 1000) + 600; // 10 minutes validity
+      const closeByUnix = Math.floor(Date.now() / 1000) + 600;
       const qrResp = await fetch("https://api.razorpay.com/v1/payments/qr_codes", {
         method: "POST",
         headers: rzpHeaders,
@@ -152,7 +150,7 @@ Deno.serve(async (req) => {
         await adminDb
           .from("orders")
           .update({
-            status: `Payment Verified (Razorpay ${paymentId || "UPI"})`,
+            status: `Payment Verified (Razorpay ${paymentId || "PAID"})`,
           })
           .eq("order_id", orderRef)
           .catch(() => {});

@@ -1,0 +1,18 @@
+ANOWAR CREATION — CASHFREE DYNAMIC UPI QR + AUTO-VERIFY SETUP
+===============================================================
+
+১) Cashfree Merchant Account তৈরি ও API Keys নেওয়া
+- Cashfree Payments (merchant.cashfree.com)-এ অ্যাকাউন্ট তৈরি করে KYC সম্পন্ন করুন।
+- Dashboard → Developers → API Keys থেকে `App ID` এবং `Secret Key` কপি করুন।
+
+২) Supabase Edge Function Secrets সেট করুন
+Supabase Dashboard → Project Settings → Edge Functions → Secrets-এ নিচের Secret গুলো যোগ করুন:
+- `CASHFREE_APP_ID` = আপনার Cashfree App ID
+- `CASHFREE_SECRET_KEY` = আপনার Cashfree Secret Key
+- `CASHFREE_ENV` = `production` (টেস্ট করার সময় `sandbox` দিতে পারেন)
+
+৩) Edge Function Deploy করুন
+Supabase Dashboard → Edge Functions-এ গিয়ে `cashfree-upi-qr` নামে একটি নতুন function তৈরি করে `supabase/functions/cashfree-upi-qr/index.ts`-এর কোড পেস্ট করে Deploy করুন।
+
+৪) GitHub ফাইল আপডেট করুন
+এই ZIP আনজিপ করে ভেতরের ফাইলগুলো `anowarcreation.github.io` রিপোজিটরিতে আপলোড ও Commit করুন।
