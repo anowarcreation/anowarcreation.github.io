@@ -1,6 +1,6 @@
 (function () {
-  if (window.__AC_RZP_V44_LOADED__) return;
-  window.__AC_RZP_V44_LOADED__ = true;
+  if (window.__AC_RZP_V46_LOADED__) return;
+  window.__AC_RZP_V46_LOADED__ = true;
 
   const RAZORPAY_ENABLED_KEY = 'ac_razorpay_enabled';
   const METHOD_STATES_KEY = 'ac_payment_methods_state';
@@ -84,15 +84,14 @@
       const txt = (el.textContent || '').trim().toLowerCase();
       const val = (el.value || '').trim().toLowerCase();
       const idOrName = ((el.id || '') + ' ' + (el.name || '') + ' ' + (el.className || '')).toLowerCase();
-      const isViaUpi =
+      if (
         txt === 'via upi app' ||
         txt.includes('via upi app') ||
         val.includes('via_upi') ||
         val.includes('via upi') ||
         idOrName.includes('via-upi') ||
-        idOrName.includes('via_upi');
-
-      if (isViaUpi) {
+        idOrName.includes('via_upi')
+      ) {
         const container = el.closest('.payment-option, .payment-method-item, .pay-option, li, label') || el;
         container.style.display = 'none';
         container.setAttribute('aria-hidden', 'true');
@@ -194,7 +193,6 @@
     document.head.appendChild(s);
   }
 
-  // Strictly block submission unless Razorpay payment is verified PAID
   function preventPrematureSubmission(hostEl) {
     if (window.acRazorpayPaymentVerified === true) return false;
     const form = hostEl ? hostEl.closest('form') : document.querySelector('form');
@@ -354,20 +352,11 @@
     }, 3500);
   };
 
-  function isCheckoutOrPaymentPage() {
+  function isAdminContext() {
     const p = (window.location.pathname || '').toLowerCase();
-    const txt = (document.body ? document.body.innerText : '').toLowerCase();
-    return (
-      p.includes('checkout') ||
-      p.includes('order') ||
-      p.includes('service') ||
-      p.includes('pay') ||
-      p.includes('rate') ||
-      p.includes('request') ||
-      txt.includes('payment') ||
-      txt.includes('upi') ||
-      txt.includes('qr')
-    );
+    const h = (window.location.hash || '').toLowerCase();
+    const title = (document.title || '').toLowerCase();
+    return p.includes('admin') || h.includes('admin') || title.includes('admin');
   }
 
   function mountRazorpayOptionInPaymentAreas() {
@@ -376,7 +365,6 @@
       applyPaymentRules();
       return;
     }
-    if (!isCheckoutOrPaymentPage()) return;
 
     const host =
       document.querySelector('.payment-methods, .payment-options, .checkout-payments, .payment-box, .checkout-card, form, main') ||
@@ -432,12 +420,6 @@
         }
       }
     }
-  }
-
-  function isAdminContext() {
-    const p = (window.location.pathname || '').toLowerCase();
-    const title = (document.title || '').toLowerCase();
-    return p.includes('admin') || title.includes('admin');
   }
 
   function renderAdminControls() {
